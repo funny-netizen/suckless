@@ -1,0 +1,16 @@
+# Build artifacts
+*.o
+*.a
+*.so
+
+# Compiled binaries (rebuilt with `make`)
+dwm/dwm
+st/st
+dmenu/dmenu
+dmenu/stest
+slstatus/slstatus
+
+# Editor / OS noise
+.DS_Store
+*.swp
+*~

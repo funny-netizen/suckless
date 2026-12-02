@@ -1,0 +1,64 @@
+[global]
+    follow = mouse
+    origin = top-right
+    width = 300
+    offset = (12, 54)           # 12px dari tepi kanan, 54px dari atas (di bawah bar dwm)
+    notification_limit = 5
+    gap_size = 12               # jarak antar notifikasi
+
+    padding = 8
+    horizontal_padding = 12
+    frame_width = 0
+    corner_radius = 12          # sama dengan corner-radius picom
+    separator_height = 2
+    separator_color = frame
+
+    font = JetBrainsMono Nerd Font 13
+    line_height = 1
+    markup = full
+    format = "<b>%s</b>\n%b"
+    alignment = left
+
+    icon_position = left
+    max_icon_size = 32
+    # icon theme diinstall di ~/.local/share/icons/candy-icons-master; fallback hicolor
+    icon_path = ~/.local/share/icons/candy-icons-master/apps/scalable:~/.local/share/icons/candy-icons-master/devices/scalable:/usr/share/icons/hicolor
+
+    sort = yes
+    idle_threshold = 120
+    stack_duplicates = true
+    sticky_history = yes
+    history_length = 20
+
+    dmenu = dmenu -p dunst:
+    browser = /usr/bin/xdg-open
+
+    # progress bar dari hint int:value (mis. scripts volume-*.sh)
+    progress_bar = true
+    progress_bar_height = 8
+    progress_bar_frame_width = 1
+
+    mouse_left_click = close_current
+    mouse_middle_click = do_action
+    mouse_right_click = close_all
+
+[urgency_low]
+    background = "#1f2335"
+    foreground = "#a9b1d6"
+    frame_color = "#3b4261"
+    highlight = "#565f89"
+    timeout = 5
+
+[urgency_normal]
+    background = "#1f2335"
+    foreground = "#c0caf5"
+    frame_color = "#9bb9f9"
+    highlight = "#9bb9f9"
+    timeout = 8
+
+[urgency_critical]
+    background = "#1f2335"
+    foreground = "#c0caf5"
+    frame_color = "#f998aa"
+    highlight = "#f998aa"
+    timeout = 0
