@@ -86,11 +86,11 @@ static const int refreshrate = 120;  /* refresh rate (per second) for client mov
 
 static const Layout layouts[] = {
 	/* symbol     arrange function */
-	{ "󰕴",        dwindle },   /* grid-like tiling */
-	{ "󰙀",        spiral },    /* fibonacci spiral layout */
-	{ "",        tile },    /* tiling layout - default */
-	{ "",        NULL },    /* floating mode */
-	{ "󰖭",        monocle },  /* single window */
+	{ "▣",        dwindle },   /* grid-like tiling */
+	{ "◈",        spiral },    /* fibonacci spiral layout */
+	{ "▭",        tile },      /* tiling layout - default */
+	{ "○",        NULL },      /* floating mode */
+	{ "◎",        monocle },   /* single window */
 };
 
 /* cycle layout */

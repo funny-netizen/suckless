@@ -1,0 +1,41 @@
+From: suckless <suckless@example.com>
+Date: Sat, 5 Dec 2026 00:00:00 +0700
+Subject: [PATCH] Add Ctrl+Backspace for backward word delete
+
+Ctrl+Delete already emits \033[3;5~ (standard kill-word sequence).
+Ctrl+Backspace currently has no mapping. This patch adds it, emitting
+\033\177 (same as Alt+Backspace / backward-kill-word in readline).
+
+Requires readline binding in ~/.inputrc:
+  "\e[3;5~": kill-word
+  "\e\177": backward-kill-word
+
+---
+config.def.h | 1 +
+config.h     | 1 +
+2 files changed, 2 insertions(+)
+
+diff --git a/config.def.h b/config.def.h
+--- a/config.def.h
++++ b/config.def.h
+@@ -368,6 +368,7 @@ static Key key[] = {
+ 	{ XK_Delete,        XK_ANY_MOD,     "\033[P",      -1,    0},
+ 	{ XK_Delete,        XK_ANY_MOD,     "\033[3~",     +1,    0},
+ 	{ XK_BackSpace,     XK_NO_MOD,      "\177",         0,    0},
++	{ XK_BackSpace,     ControlMask,    "\033\177",     0,    0},
+ 	{ XK_BackSpace,     Mod1Mask,       "\033\177",     0,    0},
+ 	{ XK_Home,          ShiftMask,      "\033[2J",      0,   -1},
+ 	{ XK_Home,          ShiftMask,      "\033[1;2H",    0,   +1},
+diff --git a/config.h b/config.h
+--- a/config.h
++++ b/config.h
+@@ -379,6 +379,7 @@ static Key key[] = {
+ 	{ XK_Delete,        XK_ANY_MOD,     "\033[P",      -1,    0},
+ 	{ XK_Delete,        XK_ANY_MOD,     "\033[3~",     +1,    0},
+ 	{ XK_BackSpace,     XK_NO_MOD,      "\177",         0,    0},
++	{ XK_BackSpace,     ControlMask,    "\033\177",     0,    0},
+ 	{ XK_BackSpace,     Mod1Mask,       "\033\177",     0,    0},
+ 	{ XK_Home,          ShiftMask,      "\033[2J",      0,   -1},
+ 	{ XK_Home,          ShiftMask,      "\033[1;2H",    0,   +1},
+-- 
+2.50.1

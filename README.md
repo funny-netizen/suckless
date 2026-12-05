@@ -13,8 +13,8 @@ review applied patches.
 
 | Directory | Contents |
 |-----------|----------|
-| `dwm/` | dynamic window manager. Key additions: vanitygaps, systray, focusdir, setcfact, cyclelayout, autostart patch. `vanitygaps.c` is `#include`d by `dwm.c`. Layout bar: Button1=cycle maju, Button2=cycle mundur, Button3=reset ke tile (default). |
-| `st/` | simple terminal. Patches: scrollback, boxdraw, alpha (opacity `0.8`), keyboard-select-style extras, `boxdraw.c`/`boxdraw_data.h`. 1000-line scrollback. |
+| `dwm/` | dynamic window manager. Key additions: vanitygaps, systray, focusdir, setcfact, cyclelayout, autostart patch. `vanitygaps.c` is `#include`d by `dwm.c`. Layout bar: Button1=cycle maju, Button2=cycle mundur, Button3=reset ke dwindle. Symbols: ▣/◈/▭/○/◎. |
+| `st/` | simple terminal. Patches: scrollback (1000 lines), boxdraw, alpha (opacity `0.8`), anysize, lesscases (sequential cursor shapes), bold-is-not-bright, ctrl-word-delete (Ctrl+Backspace). `boxdraw.c`/`boxdraw_data.h` included. |
 | `dmenu/` | dynamic menu. Patches: fuzzy matching (default on), floating bar padding, highlight. |
 | `slstatus/` | status bar feeding dwm's bar. |
 | `dunst/` | notification daemon config `dunstrc` (dunst ≥1.13 syntax; Tokyo Night palette; `progress_bar` for `int:value` volume hints; icons `~/.local/share/icons/candy-icons-master` + hicolor) + `reload` restart script. |
@@ -59,6 +59,9 @@ Edit `config.h` in each project, then `make` again. Defaults come from
 
 - **Theme:** change `themes/current.h` (currently includes
   `tokyonight-pastel.h`), rebuild all projects.
+- **st word delete:** `Ctrl+Backspace` / `Ctrl+Delete` delete a word.
+  Requires readline bindings in `~/.inputrc` (`\e[3;5~`: kill-word,
+  `\e\177`: backward-kill-word).
 - **dwm keybindings:** `dwm/config.h`. `MODKEY` = Super (Mod4).
   `MODKEY+Return` st, `MODKEY+Shift+Return` kitty, `MODKEY+d` dmenu,
   `MODKEY+e` Thunar, `MODKEY+q` kill client, `MODKEY+Shift+q` quit,
