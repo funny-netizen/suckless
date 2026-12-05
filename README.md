@@ -13,7 +13,7 @@ review applied patches.
 
 | Directory | Contents |
 |-----------|----------|
-| `dwm/` | dynamic window manager. Key additions: vanitygaps, systray, focusdir, setcfact, cyclelayout, autostart patch. `vanitygaps.c` is `#include`d by `dwm.c`. |
+| `dwm/` | dynamic window manager. Key additions: vanitygaps, systray, focusdir, setcfact, cyclelayout, autostart patch. `vanitygaps.c` is `#include`d by `dwm.c`. Layout bar: Button1=default, Button2=cycle, Button3=tile. |
 | `st/` | simple terminal. Patches: scrollback, boxdraw, alpha (opacity `0.8`), keyboard-select-style extras, `boxdraw.c`/`boxdraw_data.h`. 1000-line scrollback. |
 | `dmenu/` | dynamic menu. Patches: fuzzy matching (default on), floating bar padding, highlight. |
 | `slstatus/` | status bar feeding dwm's bar. |
