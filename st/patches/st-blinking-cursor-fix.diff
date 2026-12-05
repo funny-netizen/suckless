@@ -1,0 +1,38 @@
+From: Me <me@example.com>
+Date: Sat, 5 Dec 2026 00:00:00 +0700
+Subject: [PATCH] Fix blinking cursor: toggle MODE_BLINK for cursor shapes
+
+st only toggles MODE_BLINK when there is blinking text (ATTR_BLINK), so the
+blinking cursor shapes (win.cursor 0/1/2) never actually blink. Also,
+xdrawcursor() draws the cursor unconditionally when focused, ignoring MODE_BLINK.
+
+Fix:
+- Main loop: also toggle MODE_BLINK when a blinking cursor shape is active
+- xdrawcursor(): only draw cursor when MODE_BLINK is off
+
+---
+x.c | 4 ++--
+1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/x.c b/x.c
+--- a/x.c
++++ b/x.c
+@@ -1610,7 +1610,7 @@ xdrawcursor(int cx, int cy, Glyph g, int ox, int oy,
+ 	}
+
+ 	/* draw the new one */
+-	if (IS_SET(MODE_FOCUSED)) {
++	if (IS_SET(MODE_FOCUSED) && !(win.mode & MODE_BLINK)) {
+ 		switch (win.cursor) {
+ 		case 3: /* st extension */
+ 			g.u = 0x2603; /* snowman (U+2603) */
+@@ -2055,7 +2055,7 @@ run(void)
+ 		/* idle detected or maxlatency exhausted -> draw */
+ 		timeout = -1;
+-		if (blinktimeout && tattrset(ATTR_BLINK)) {
++		if (blinktimeout && (tattrset(ATTR_BLINK) || win.cursor < 3)) {
+ 			timeout = blinktimeout - TIMEDIFF(now, lastblink);
+ 			if (timeout <= 0) {
+ 				if (-timeout > blinktimeout) /* start visible */
+-- 
+2.50.1

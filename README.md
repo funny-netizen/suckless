@@ -14,7 +14,7 @@ review applied patches.
 | Directory | Contents |
 |-----------|----------|
 | `dwm/` | dynamic window manager. Key additions: vanitygaps, systray, focusdir, setcfact, cyclelayout, autostart patch. `vanitygaps.c` is `#include`d by `dwm.c`. Layout bar: Button1=cycle maju, Button2=cycle mundur, Button3=reset ke dwindle. Symbols: ▣/◈/▭/○/◎. |
-| `st/` | simple terminal. Patches: scrollback (1000 lines), boxdraw, alpha (opacity `0.8`), anysize, lesscases (sequential cursor shapes), bold-is-not-bright, ctrl-word-delete (Ctrl+Backspace). `boxdraw.c`/`boxdraw_data.h` included. |
+| `st/` | simple terminal. Patches: scrollback (1000 lines), boxdraw, alpha (opacity `0.8`), anysize, lesscases (sequential cursor shapes), bold-is-not-bright, ctrl-word-delete (Ctrl+Backspace), blinking-cursor-fix. Cursor: blinking underline (`cursorshape = 1`, `blinktimeout = 800`). `boxdraw.c`/`boxdraw_data.h` included. |
 | `dmenu/` | dynamic menu. Patches: fuzzy matching (default on), floating bar padding, highlight. |
 | `slstatus/` | status bar feeding dwm's bar. |
 | `dunst/` | notification daemon config `dunstrc` (dunst ≥1.13 syntax; Tokyo Night palette; `progress_bar` for `int:value` volume hints; icons `~/.local/share/icons/candy-icons-master` + hicolor) + `reload` restart script. |

@@ -1609,7 +1609,7 @@ xdrawcursor(int cx, int cy, Glyph g, int ox, int oy, Glyph og)
 	}
 
 	/* draw the new one */
-	if (IS_SET(MODE_FOCUSED)) {
+	if (IS_SET(MODE_FOCUSED) && !(win.mode & MODE_BLINK)) {
 		switch (win.cursor) {
 		case 3: /* st extension */
 			g.u = 0x2603; /* snowman (U+2603) */
@@ -2054,7 +2054,7 @@ run(void)
 
 		/* idle detected or maxlatency exhausted -> draw */
 		timeout = -1;
-		if (blinktimeout && tattrset(ATTR_BLINK)) {
+		if (blinktimeout && (tattrset(ATTR_BLINK) || win.cursor < 3)) {
 			timeout = blinktimeout - TIMEDIFF(now, lastblink);
 			if (timeout <= 0) {
 				if (-timeout > blinktimeout) /* start visible */

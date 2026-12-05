@@ -156,7 +156,7 @@ static unsigned int defaultrcs = 257;
  * 2: Bar ("|")
  * 3: Snowman ("☃")
  */
-static unsigned int cursorshape = 0;
+static unsigned int cursorshape = 1;
 
 /*
  * Default columns and rows numbers
