@@ -86,11 +86,11 @@ static const int refreshrate = 120;  /* refresh rate (per second) for client mov
 
 static const Layout layouts[] = {
 	/* symbol     arrange function */
-	{ "▣",        dwindle },   /* grid-like tiling */
-	{ "◈",        spiral },    /* fibonacci spiral layout */
-	{ "▭",        tile },      /* tiling layout - default */
-	{ "○",        NULL },      /* floating mode */
-	{ "◎",        monocle },   /* single window */
+	{ "󰕰",        dwindle },   /* grid-like tiling */
+	{ "󰯌",        spiral },    /* fibonacci spiral layout */
+	{ "󰕭",        tile },      /* tiling layout - default */
+	{ "󰖱",        NULL },      /* floating mode */
+	{ "󰖯",        monocle },   /* single window */
 };
 
 /* cycle layout */
@@ -160,9 +160,9 @@ static const Key keys[] = {
 	{ MODKEY|ShiftMask,             XK_comma,  tagmon,         {.i = -1 } },
 	{ MODKEY|ShiftMask,             XK_period, tagmon,         {.i = +1 } },
 
-	{ 0, XF86XK_AudioRaiseVolume,   spawn,     SHCMD("$HOME/Projects/suckless/scripts/volume.sh up")   },
-	{ 0, XF86XK_AudioLowerVolume,   spawn,     SHCMD("$HOME/Projects/suckless/scripts/volume.sh down") },
-	{ 0, XF86XK_AudioMute,          spawn,     SHCMD("$HOME/Projects/suckless/scripts/volume.sh mute") },
+	{ 0, XF86XK_AudioRaiseVolume,   spawn,     SHCMD("exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume.sh\" up")   },
+	{ 0, XF86XK_AudioLowerVolume,   spawn,     SHCMD("exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume.sh\" down") },
+	{ 0, XF86XK_AudioMute,          spawn,     SHCMD("exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume.sh\" mute") },
 	{ 0, XK_Print,                  spawn,     SHCMD("flameshot gui --path ~/Pictures/Screenshots/") },
 	{ MODKEY,                       XK_Print,  spawn,    SHCMD("flameshot gui") },
 

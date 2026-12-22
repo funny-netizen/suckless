@@ -1762,7 +1762,7 @@ runautostart(void)
 		sa.sa_handler = SIG_DFL;
 		sigaction(SIGCHLD, &sa, NULL);
 		execl("/bin/sh", "sh", "-c",
-		      "$HOME/Projects/suckless/scripts/autostart.sh", NULL);
+		      "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/autostart.sh\"", NULL);
 		exit(EXIT_SUCCESS);
 	}
 }

@@ -13,7 +13,7 @@ review applied patches.
 
 | Directory | Contents |
 |-----------|----------|
-| `dwm/` | dynamic window manager. Key additions: vanitygaps, systray, focusdir, setcfact, cyclelayout, autostart patch. `vanitygaps.c` is `#include`d by `dwm.c`. Layout bar: Button1=cycle maju, Button2=cycle mundur, Button3=reset ke dwindle. Symbols: ▣/◈/▭/○/◎. |
+| `dwm/` | dynamic window manager. Key additions: vanitygaps, systray, focusdir, setcfact, cyclelayout, autostart patch. `vanitygaps.c` is `#include`d by `dwm.c`. Layout bar: Button1=cycle maju, Button2=cycle mundur, Button3=reset ke tile. Symbols: 󰕰/󰯌/󰕭/󰖱/󰖯 (`nf-md-view_grid`, `nf-md-view_split_vertical`, `nf-md-view_column`, `nf-md-window_open`, `nf-md-window_maximize`). |
 | `st/` | simple terminal. Patches: scrollback (1000 lines), boxdraw, alpha (opacity `0.8`), anysize, lesscases (sequential cursor shapes), bold-is-not-bright, ctrl-word-delete (Ctrl+Backspace), blinking-cursor-fix. Cursor: blinking underline (`cursorshape = 1`, `blinktimeout = 800`). `boxdraw.c`/`boxdraw_data.h` included. |
 | `dmenu/` | dynamic menu. Patches: fuzzy matching (default on), floating bar padding, highlight. |
 | `slstatus/` | status bar feeding dwm's bar. |
@@ -67,9 +67,13 @@ Edit `config.h` in each project, then `make` again. Defaults come from
   `MODKEY+e` Thunar, `MODKEY+q` kill client, `MODKEY+Shift+q` quit,
   `MODKEY+b` toggle bar, `MODKEY+1..9` tags, `MODKEY+Mod1+l` cycle layout.
   Tags: 空 海 山 川 森 風 火 水 月.
-- **Autostart:** dwm runs `scripts/autostart.sh`. It assumes this repo is at
-  `~/Projects/suckless` (wallpaper, `xrandr`, `picom`, `dunst`, polkit agent,
-  `slstatus`, `nm-applet`). Adjust paths/wallpaper for your machine.
+- **Autostart:** dwm runs `${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/autostart.sh`
+  (wallpaper, `xrandr`, `picom`, `dunst`, polkit agent, `slstatus`, `nm-applet`).
+  All script paths resolve via `XDG_CONFIG_HOME` with `~/.config` fallback; no
+  hardcoded absolute paths. Adjust wallpaper/agent for your machine.
+- **X session:** `make install` does not install a display-manager session entry.
+  Run `sudo scripts/install-xsession.sh` to write `/usr/share/xsessions/dwm.desktop`
+  (override `DWM_BIN` / `DEST` as needed). Untuk `startx`, cukup `exec dwm` di `~/.xinitrc`.
 
 ## Notes
 

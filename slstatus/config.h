@@ -70,7 +70,7 @@ static const struct arg args[] = {
 	/* function format          argument */
 	{ cpu_perc, "🧠 %s%% ", NULL },
 	{ ram_perc, "💾 %s%% ", NULL },
-	{ run_command, "%s ", "$HOME/Projects/suckless/scripts/volume-status.sh" },
+	{ run_command, "%s ", "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume-status.sh\"" },
 	{ datetime, "📅 %s ", "%a, %-d" },
 	{ datetime, "🕐 %s", "%-l:%M %p" },
 };

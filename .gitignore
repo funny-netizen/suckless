@@ -2,6 +2,7 @@
 *.o
 *.a
 *.so
+*.tar.gz
 
 # Compiled binaries (rebuilt with `make`)
 dwm/dwm
@@ -9,6 +10,9 @@ st/st
 dmenu/dmenu
 dmenu/stest
 slstatus/slstatus
+
+# Agent instructions (local only, not pushed)
+AGENTS.md
 
 # Editor / OS noise
 .DS_Store
