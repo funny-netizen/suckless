@@ -10,6 +10,8 @@ st/st
 dmenu/dmenu
 dmenu/stest
 slstatus/slstatus
+tabbed/tabbed
+tabbed/xembed
 
 # Agent instructions (local only, not pushed)
 AGENTS.md

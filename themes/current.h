@@ -1,1 +1,1 @@
-#include "tokyonight-pastel.h"
+#include "tokyonight-purple-dark.h"

@@ -68,9 +68,11 @@ static const struct arg args[] = {
 	/* function format          argument */
 	// { datetime, "%s",           "%F %T" },
 	/* function format          argument */
-	{ cpu_perc, "🧠 %s%% ", NULL },
-	{ ram_perc, "💾 %s%% ", NULL },
-	{ run_command, "%s ", "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume-status.sh\"" },
-	{ datetime, "📅 %s ", "%a, %-d" },
-	{ datetime, "🕐 %s", "%-l:%M %p" },
+	{ cpu_perc, "^c#7aa2f7^\003CPU %s%%\003 ", NULL },
+	{ ram_perc, "^c#b3a1d1^\004MEM %s%%\004 ^c#565f89^│ ", NULL },
+	{ run_command, "%s", "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/gpu-status.sh\"" },
+	{ run_command, "^c#bda996^\001%s\001 ^c#565f89^│ ", "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume-status.sh\"" },
+	{ datetime, "^c#a9b1d6^\007📅 %s\007 ", "%a, %-d" },
+	{ datetime, "^c#c0caf5^🕐 %s ^c#565f89^│ ", "%-l:%M %p" },
+	{ run_command, "\002%s\002", "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/network-status.sh\"" },
 };

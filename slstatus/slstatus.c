@@ -19,6 +19,9 @@ struct arg {
 
 char buf[1024];
 static volatile sig_atomic_t done;
+static volatile sig_atomic_t clicked;
+static volatile sig_atomic_t clickbutton;
+static volatile sig_atomic_t clicksection;
 static Display *dpy;
 
 #include "config.h"
@@ -28,6 +31,21 @@ terminate(const int signo)
 {
 	if (signo != SIGUSR1)
 		done = 1;
+}
+
+/* statuscmd: dwm sends SIGRTMIN+section with the mouse button in
+ * si_value when a clickable status section is clicked. Clickable
+ * sections (markers in config.h, left click/button 1 only):
+ * 1=volume, 2=network, 3=cpu, 4=mem, 5=gpu, 6=vram, 7=date. */
+static void
+statusclick(int signum, siginfo_t *si, void *ucontext)
+{
+	(void)ucontext;
+	if (si->si_value.sival_int != 1)
+		return;
+	clicksection = signum - SIGRTMIN;
+	clickbutton = 1;
+	clicked = 1;
 }
 
 static void
@@ -78,11 +96,35 @@ main(int argc, char *argv[])
 	sigaction(SIGTERM, &act, NULL);
 	act.sa_flags |= SA_RESTART;
 	sigaction(SIGUSR1, &act, NULL);
+	memset(&act, 0, sizeof(act));
+	act.sa_sigaction = statusclick;
+	act.sa_flags = SA_SIGINFO;
+	sigaction(SIGRTMIN + 1, &act, NULL);
+	sigaction(SIGRTMIN + 2, &act, NULL);
+	sigaction(SIGRTMIN + 3, &act, NULL);
+	sigaction(SIGRTMIN + 4, &act, NULL);
+	sigaction(SIGRTMIN + 5, &act, NULL);
+	sigaction(SIGRTMIN + 6, &act, NULL);
+	sigaction(SIGRTMIN + 7, &act, NULL);
 
 	if (!sflag && !(dpy = XOpenDisplay(NULL)))
 		die("XOpenDisplay: Failed to open display");
 
 	do {
+		if (clicked) {
+			clicked = 0;
+			if (clickbutton == 1 && clicksection == 1)
+				system("pavucontrol -t 3 >/dev/null 2>&1 &");
+			else if (clickbutton == 1 && clicksection == 2)
+				system("\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/network-click.sh\" >/dev/null 2>&1 &");
+			else if (clickbutton == 1 && (clicksection == 3 || clicksection == 4))
+				system("\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/monitor-click.sh\" htop >/dev/null 2>&1 &");
+			else if (clickbutton == 1 && (clicksection == 5 || clicksection == 6))
+				system("\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/monitor-click.sh\" nvtop >/dev/null 2>&1 &");
+			else if (clickbutton == 1 && clicksection == 7)
+				system("\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/calendar-click.sh\" >/dev/null 2>&1 &");
+		}
+
 		if (clock_gettime(CLOCK_MONOTONIC, &start) < 0)
 			die("clock_gettime:");
 

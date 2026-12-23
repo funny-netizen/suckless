@@ -1,0 +1,65 @@
+# Import theme
+include themes/mocha.conf
+
+# Font
+font_family         JetBrainsMono Nerd Font
+bold_font           auto
+italic_font         auto
+bold_italic_font    auto
+font_size           19
+
+# Window
+background_opacity      0.75
+remember_window_size    yes
+window_padding_width    0
+window_padding_height   0
+initial_window_width    640
+initial_window_height   400
+
+# Cursor
+cursor_shape            block
+cursor_shape_unfocused  underline
+cursor_trail            2
+cursor_trail_decay      0.1 0.4
+cursor_trail_start_threshold 2
+
+# Performance
+repaint_delay   8
+input_delay     1
+sync_to_monitor yes
+
+# Terminal bell
+enable_audio_bell   yes
+
+# Scrollback
+scrollback_lines    10000
+
+# Keybinds
+map ctrl+enter                      launch --location=hsplit
+map ctrl+shift+enter                launch --location=vsplit
+map --allow-fallback=shifted,ascii ctrl+shift+l  next_layout
+map --allow-fallback=shifted,ascii ctrl+shift+w  close_window
+map ctrl+shift+[                    next_window
+map ctrl+shift+]                    previous_window
+
+# Tab bar
+tab_bar_min_tabs         2
+tab_bar_edge             top
+tab_bar_style            powerline
+tab_powerline_style      slanted
+tab_bar_margin_height    0 0
+# tab_bar_background       #1e1e2e
+# tab_bar_margin_color     #1e1e2e
+# active_tab_background    #3b4252
+# active_tab_foreground    #cdd6f4
+active_tab_font_style    bold
+# inactive_tab_background  #1e1e2e
+# inactive_tab_foreground  #3b4252
+inactive_tab_font_style  normal
+
+tab_title_template  {title}{' :{}:'.format(num_windows) if num_windows > 1 else ''}
+
+# BEGIN_KITTY_THEME
+# Dracula
+include current-theme.conf
+# END_KITTY_THEME

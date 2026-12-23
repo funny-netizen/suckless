@@ -109,6 +109,7 @@ struct Client {
 	int bw, oldbw;
 	unsigned int tags;
 	int isfixed, isfloating, isurgent, neverfocus, oldstate, isfullscreen;
+	int rightgap, topgap;
 	Client *next;
 	Client *snext;
 	Monitor *mon;
@@ -159,12 +160,14 @@ typedef struct {
 	unsigned int tags;
 	int isfloating;
 	int monitor;
+	int rightgap, topgap; /* >0: floating at top-right of workarea with this gap; 0 = centered */
 } Rule;
 
-typedef struct {
+typedef struct Systray   Systray;
+struct Systray {
 	Window win;
 	Client *icons;
-} Systray;
+};
 
 /* function declarations */
 static void applyrules(Client *c);
@@ -189,6 +192,7 @@ static void detachstack(Client *c);
 static Monitor *dirtomon(int dir);
 static void drawbar(Monitor *m);
 static void drawbars(void);
+static void drawstatus(int x, int w, const char *text);
 static void enternotify(XEvent *e);
 static void expose(XEvent *e);
 static void focus(Client *c);
@@ -198,6 +202,7 @@ static void focusmon(const Arg *arg);
 static void focusstack(const Arg *arg);
 static Atom getatomprop(Client *c, Atom prop);
 static int getrootptr(int *x, int *y);
+static pid_t getstatusbarpid(void);
 static long getstate(Window w);
 static unsigned int getsystraywidth();
 static int gettextprop(Window w, Atom atom, char *text, unsigned int size);
@@ -211,6 +216,7 @@ static void mappingnotify(XEvent *e);
 static void maprequest(XEvent *e);
 static void monocle(Monitor *m);
 static void motionnotify(XEvent *e);
+static void movedir(const Arg *arg);
 static void movemouse(const Arg *arg);
 static Client *nexttagged(Client *c);
 static Client *nexttiled(Client *c);
@@ -238,7 +244,9 @@ static void setmfact(const Arg *arg);
 static void setup(void);
 static void seturgent(Client *c, int urg);
 static void showhide(Client *c);
+static void sigstatusbar(const Arg *arg);
 static void spawn(const Arg *arg);
+static unsigned int statuswidth(const char *text);
 static Monitor *systraytomon(Monitor *m);
 static void tag(const Arg *arg);
 static void tagmon(const Arg *arg);
@@ -280,8 +288,11 @@ static void zoom(const Arg *arg);
 
 /* variables */
 static Systray *systray = NULL;
+static int refresh_systray_icons = 0;
 static const char broken[] = "broken";
-static char stext[256];
+static char stext[512];
+static int statussig;
+static pid_t statuspid = -1;
 static int screen;
 static int sw, sh;           /* X display screen geometry width, height */
 static int bh;               /* bar height */
@@ -346,6 +357,10 @@ applyrules(Client *c)
 		&& (!r->instance || strstr(instance, r->instance)))
 		{
 			c->isfloating = r->isfloating;
+			if (r->rightgap > 0)
+				c->rightgap = r->rightgap;
+			if (r->topgap > 0)
+				c->topgap = r->topgap;
 			c->tags |= r->tags;
 			for (m = mons; m && m->num != r->monitor; m = m->next);
 			if (m)
@@ -514,8 +529,38 @@ buttonpress(XEvent *e)
 			arg.ui = 1 << i;
 		} else if (ev->x < x + TEXTW(selmon->ltsymbol))
 			click = ClkLtSymbol;
-		else if (ev->x > selmon->ww - (int)TEXTW(stext) + lrpad - 2 - getsystraywidth())
+		else if (ev->x > selmon->ww - (int)statuswidth(stext) - getsystraywidth() - 2 * sp - 4) {
+			char buf[512];
+			const char *p;
+			int sig = 0, sx;
+			unsigned int segw;
+			size_t len;
+
 			click = ClkStatusText;
+			statussig = 0;
+			/* match drawbar()/drawstatus() placement: visible text starts at
+			 * ww - SW - systray - 2*sp - 4 (tw padding lrpad/2+2 and first-run
+			 * lpad lrpad/2-2 cancel), not ww - SW - 2 - systray */
+			sx = selmon->ww - (int)statuswidth(stext) - getsystraywidth() - 2 * sp - 4;
+			for (p = stext; *p; ) {
+				if ((unsigned char)*p < ' ') {
+					int m = (unsigned char)*p++;
+
+					sig = (sig == m) ? 0 : m;
+					continue;
+				}
+				len = 0;
+				while (*p && (unsigned char)*p >= ' ' && len < sizeof(buf) - 1)
+					buf[len++] = *p++;
+				buf[len] = '\0';
+				segw = statuswidth(buf);
+				if (ev->x < sx + (int)segw) {
+					statussig = sig;
+					break;
+				}
+				sx += segw;
+			}
+		}
 		else
 			click = ClkWinTitle;
 	} else if ((c = wintoclient(ev->window))) {
@@ -634,11 +679,11 @@ clientmessage(XEvent *e)
 			/* use parents background color */
 			swa.background_pixel  = scheme[SchemeNorm][ColBg].pixel;
 			XChangeWindowAttributes(dpy, c->win, CWBackPixel, &swa);
-			sendevent(c->win, netatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_EMBEDDED_NOTIFY, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
+			sendevent(c->win, xatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_EMBEDDED_NOTIFY, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
 			/* FIXME not sure if I have to send these events, too */
-			sendevent(c->win, netatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_FOCUS_IN, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
-			sendevent(c->win, netatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_WINDOW_ACTIVATE, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
-			sendevent(c->win, netatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_MODALITY_ON, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
+			sendevent(c->win, xatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_FOCUS_IN, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
+			sendevent(c->win, xatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_WINDOW_ACTIVATE, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
+			sendevent(c->win, xatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_MODALITY_ON, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
 			XSync(dpy, False);
 			resizebarwin(selmon);
 			updatesystray();
@@ -837,6 +882,111 @@ dirtomon(int dir)
 	return m;
 }
 
+/* colored status text: ^c#RRGGBB^ */
+static int
+statuscodesize(const char *text)
+{
+	int i;
+
+	if (text[0] != '^' || text[1] != 'c' || text[2] != '#')
+		return 0;
+	for (i = 3; i < 9; i++)
+		if (!((text[i] >= '0' && text[i] <= '9')
+		      || (text[i] >= 'a' && text[i] <= 'f')
+		      || (text[i] >= 'A' && text[i] <= 'F')))
+			return 0;
+	return text[9] == '^' ? 10 : 0;
+}
+
+static unsigned int
+statuswidth(const char *text)
+{
+	/* width of the visible text: ^c#RRGGBB^ codes and statuscmd
+	 * section markers (bytes < ' ') take no space */
+	char buf[512];
+	size_t len = 0;
+
+	while (*text) {
+		if ((unsigned char)*text < ' ') {
+			text++;
+			continue;
+		}
+		if (statuscodesize(text)) {
+			text += 10;
+			continue;
+		}
+		if (len < sizeof(buf) - 1)
+			buf[len++] = *text;
+		text++;
+	}
+	buf[len] = '\0';
+	return drw_fontset_getwidth(drw, buf);
+}
+
+static void
+drawstatus(int x, int w, const char *text)
+{
+	static struct {
+		char hex[8];
+		Clr clr;
+	} cache[32];
+	static unsigned int ncache;
+	Clr *saved = drw->scheme, tmp[3];
+	char buf[512], hex[8];
+	const char *p = text;
+	unsigned int i, sw;
+	size_t len = 0;
+	int codesz, lpad = lrpad / 2 - 2;
+
+	tmp[ColFg] = saved[ColFg];
+	tmp[ColBg] = saved[ColBg];
+	tmp[ColBorder] = saved[ColBorder];
+	while (*p && w > 0) {
+		if ((codesz = statuscodesize(p)) || (unsigned char)*p < ' ') {
+			/* flush the pending run of visible text */
+			if (len) {
+				buf[len] = '\0';
+				sw = drw_fontset_getwidth(drw, buf) + lpad;
+				drw_text(drw, x, 0, w, bh, lpad, buf, 0);
+				x += sw;
+				w = sw < (unsigned int)w ? w - sw : 0;
+				lpad = 0;
+				len = 0;
+				if (!w)
+					break;
+			}
+			if (!codesz) { /* statuscmd section marker: not drawn */
+				p++;
+				continue;
+			}
+			memcpy(hex, p + 2, 7);
+			hex[7] = '\0';
+			for (i = 0; i < ncache; i++)
+				if (!strcmp(cache[i].hex, hex))
+					break;
+			if (i == ncache && ncache < LENGTH(cache)) {
+				strcpy(cache[ncache].hex, hex);
+				drw_clr_create(drw, &cache[ncache].clr, hex);
+				ncache++;
+			}
+			if (i < ncache) {
+				tmp[ColFg] = cache[i].clr;
+				drw_setscheme(drw, tmp);
+			}
+			p += codesz;
+			continue;
+		}
+		if (len < sizeof(buf) - 1)
+			buf[len++] = *p;
+		p++;
+	}
+	if (len && w > 0) {
+		buf[len] = '\0';
+		drw_text(drw, x, 0, w, bh, lpad, buf, 0);
+	}
+	drw_setscheme(drw, saved);
+}
+
 void
 drawbar(Monitor *m)
 {
@@ -855,9 +1005,9 @@ drawbar(Monitor *m)
 	/* draw status first so it can be overdrawn by tags later */
 	if (m == selmon) { /* status is only drawn on selected monitor */
 		drw_setscheme(drw, scheme[SchemeNorm]);
-		tw = TEXTW(stext) - lrpad / 2 + 2; /* 2px extra right padding */
+		tw = statuswidth(stext) + lrpad / 2 + 2; /* 2px extra right padding */
 // 		drw_text(drw, m->ww - tw - stw, 0, tw, bh, lrpad / 2 - 2, stext, 0);
-		drw_text(drw, m->ww - tw - stw - 2 * sp, 0, tw, bh, lrpad / 2 - 2, stext, 0);
+		drawstatus(m->ww - tw - stw - 2 * sp, tw, stext);
 	}
 
 	resizebarwin(m);
@@ -882,7 +1032,7 @@ drawbar(Monitor *m)
 
 	if ((w = m->ww - tw - stw - x) > bh) {
 		if (m->sel) {
-			drw_setscheme(drw, scheme[m == selmon ? SchemeSel : SchemeNorm]);
+			drw_setscheme(drw, scheme[SchemeNorm]);
 			drw_text(drw, x, 0, w - 2 * sp, bh, lrpad / 2, m->sel->name, 0);
 			if (m->sel->isfloating)
 				drw_rect(drw, x + boxs, boxs, boxw, boxw, m->sel->isfixed, 0);
@@ -960,13 +1110,13 @@ focus(Client *c)
 	drawbars();
 }
 
-void
-focusdir(const Arg *arg)
+static Client *
+dirtarget(const Arg *arg)
 {
 	Client *s = selmon->sel, *f = NULL, *c, *next;
 
 	if (!s)
-		return;
+		return NULL;
 
 	unsigned int score = -1;
 	unsigned int client_score;
@@ -1020,10 +1170,58 @@ focusdir(const Arg *arg)
 		}
 	}
 
-	if (f && f != s) {
+	return f;
+}
+
+void
+focusdir(const Arg *arg)
+{
+	Client *f;
+
+	if ((f = dirtarget(arg)) && f != selmon->sel) {
 		focus(f);
 		restack(f->mon);
 	}
+}
+
+/* push patch: tukar client fokus dengan tetangga searah di daftar tiled */
+void
+movedir(const Arg *arg)
+{
+	Client *s = selmon->sel, *f;
+	Client **ps, **pf, *tmp;
+
+	if (!s || s->isfloating || !selmon->lt[selmon->sellt]->arrange)
+		return;
+	f = dirtarget(arg);
+	if (!f || f == s)
+		return;
+
+	for (ps = &s->mon->clients; *ps && *ps != s; ps = &(*ps)->next);
+	for (pf = &s->mon->clients; *pf && *pf != f; pf = &(*pf)->next);
+	if (!*ps || !*pf)
+		return;
+
+	if (s->next == f) { /* bersebelahan, s sebelum f */
+		tmp = f->next;
+		*ps = f;
+		f->next = s;
+		s->next = tmp;
+	} else if (f->next == s) { /* bersebelahan, f sebelum s */
+		tmp = s->next;
+		*pf = s;
+		s->next = f;
+		f->next = tmp;
+	} else {
+		tmp = s->next;
+		s->next = f->next;
+		f->next = tmp;
+		*ps = f;
+		*pf = s;
+	}
+
+	arrange(selmon);
+	restack(selmon);
 }
 
 /* there are some broken focus acquiring clients needing extra handling */
@@ -1099,6 +1297,30 @@ getatomprop(Client *c, Atom prop)
 		XFree(p);
 	}
 	return atom;
+}
+
+pid_t
+getstatusbarpid(void)
+{
+	char buf[32], *str = buf, *c;
+	FILE *fp;
+
+	if (statuspid > 0) {
+		snprintf(buf, sizeof(buf), "/proc/%u/cmdline", statuspid);
+		if ((fp = fopen(buf, "r"))) {
+			fgets(buf, sizeof(buf), fp);
+			while ((c = strchr(str, '/')))
+				str = c + 1;
+			fclose(fp);
+			if (!strcmp(str, STATUSBAR))
+				return statuspid;
+		}
+	}
+	if (!(fp = popen("pidof -s "STATUSBAR, "r")))
+		return -1;
+	fgets(buf, sizeof(buf), fp);
+	pclose(fp);
+	return strtol(buf, NULL, 10);
 }
 
 unsigned int
@@ -1308,6 +1530,11 @@ manage(Window w, XWindowAttributes *wa)
 	updatewmhints(c);
 	c->x = c->mon->mx + (c->mon->mw - WIDTH(c)) / 2;
 	c->y = c->mon->my + (c->mon->mh - HEIGHT(c)) / 2;
+	if (c->rightgap > 0)
+		c->x = MAX(c->mon->wx, c->mon->wx + c->mon->ww - WIDTH(c) - c->rightgap);
+	if (c->topgap > 0)
+		c->y = MIN(c->mon->wy + c->topgap,
+		           c->mon->wy + MAX(0, c->mon->wh - HEIGHT(c)));
 	XSelectInput(dpy, w, EnterWindowMask|FocusChangeMask|PropertyChangeMask|StructureNotifyMask);
 	grabbuttons(c, 0);
 	if (!c->isfloating)
@@ -1346,7 +1573,7 @@ maprequest(XEvent *e)
 
 	Client *i;
 	if ((i = wintosystrayicon(ev->window))) {
-		sendevent(i->win, netatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_WINDOW_ACTIVATE, 0, systray->win, XEMBED_EMBEDDED_VERSION);
+		sendevent(i->win, xatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_WINDOW_ACTIVATE, 0, systray->win, XEMBED_EMBEDDED_VERSION);
 		resizebarwin(selmon);
 		updatesystray();
 	}
@@ -1553,6 +1780,7 @@ removesystrayicon(Client *i)
 	for (ii = &systray->icons; *ii && *ii != i; ii = &(*ii)->next);
 	if (ii)
 		*ii = i->next;
+	refresh_systray_icons = 1;
 	free(i);
 }
 
@@ -2037,6 +2265,20 @@ showhide(Client *c)
 }
 
 void
+sigstatusbar(const Arg *arg)
+{
+	union sigval sv;
+
+	if (!statussig)
+		return;
+	sv.sival_int = arg->i;
+	if ((statuspid = getstatusbarpid()) <= 0)
+		return;
+
+	sigqueue(statuspid, SIGRTMIN + statussig, sv);
+}
+
+void
 spawn(const Arg *arg)
 {
 	struct sigaction sa;
@@ -2467,7 +2709,7 @@ updatesystray(void)
 	Monitor *m = systraytomon(NULL);
 // 	unsigned int x = m->mx + m->mw;
 	unsigned int x = m->mx + m->mw - sp;
-	unsigned int sw = TEXTW(stext) - lrpad + systrayspacing;
+	unsigned int sw = statuswidth(stext) + systrayspacing;
 	unsigned int w = 1;
 
 	if (!showsystray)
@@ -2508,10 +2750,13 @@ updatesystray(void)
 		w += systrayspacing;
 		i->x = w;
 		XMoveResizeWindow(dpy, i->win, i->x, 0, i->w, i->h);
+		if (refresh_systray_icons)
+			XClearArea(dpy, i->win, 0, 0, 0, 0, True);
 		w += i->w;
 		if (i->mon != m)
 			i->mon = m;
 	}
+	refresh_systray_icons = 0;
 	w = w ? w + systrayspacing : 1;
 	x -= w;
 // 	XMoveResizeWindow(dpy, systray->win, x, m->by, w, bh);

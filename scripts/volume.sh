@@ -4,7 +4,7 @@
 # Simplified: volume only
 
 # See README.md for usage instructions
-volume_step=1
+volume_step=5
 max_volume=100
 notification_timeout=1000
 
@@ -35,11 +35,21 @@ function get_volume_icon {
 }
 
 # Displays a volume notification using notify-send
+# - stack tag: notifikasi menimpa yang lama, tidak menumpuk
+# - int:value: progress bar dunst (progress_bar_height di dunstrc)
 function show_volume_notif {
     mute=$(get_mute)
     volume=$(get_volume)
     get_volume_icon
-    notify-send -t $notification_timeout "Volume" "$volume_icon $volume%" -h int:value:$volume -h string:x-canonical-private-synchronous:volume
+    if [ "$mute" == "yes" ] || [ "$volume" -eq 0 ]; then
+        label="<b>Muted</b>"
+    else
+        label="<b>${volume}%</b>"
+    fi
+    notify-send -a volume -u low -t $notification_timeout \
+        -h int:value:$volume \
+        -h string:x-dunst-stack-tag:volume \
+        "$volume_icon" "$label"
 }
 
 # Main function - Takes user input, "volume_up", "volume_down", or "volume_mute"
