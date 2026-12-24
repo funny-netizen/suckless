@@ -251,35 +251,7 @@
  			XMapRaised(dpy, systray->win);
  		XMapRaised(dpy, m->barwin);
  		XSetClassHint(dpy, m->barwin, &ch);
-@@ -3363,7 +3374,13 @@
- void
- updatesystray(void)
- {
--	XSetWindowAttributes wa;
-+	XSetWindowAttributes wa = {
-+		.override_redirect = True,
-+		.background_pixel = 0,
-+		.border_pixel = 0,
-+		.colormap = cmap,
-+		.event_mask = ButtonPressMask|ExposureMask
-+	};
- 	XWindowChanges wc;
- 	Client *i;
- 	Monitor *m = systraytomon(NULL);
-@@ -3379,9 +3396,9 @@
- 		/* init systray */
- 		if (!(systray = (Systray *)calloc(1, sizeof(Systray))))
- 			die("fatal: could not malloc() %u bytes\n", sizeof(Systray));
--		systray->win = XCreateSimpleWindow(dpy, root, x, m->by + vp, w, bh, 0, 0, scheme[SchemeSel][ColBg].pixel);
--		wa.event_mask        = ButtonPressMask | ExposureMask;
--		wa.override_redirect = True;
-+		systray->win = XCreateWindow(dpy, root, x, m->by + vp, w, bh, 0, depth,
-+				InputOutput, visual,
-+				CWOverrideRedirect|CWBackPixel|CWBorderPixel|CWColormap|CWEventMask, &wa);
- 		wa.background_pixel  = scheme[SchemeNorm][ColBg].pixel;
- 		XSelectInput(dpy, systray->win, SubstructureNotifyMask);
- 		XChangeProperty(dpy, systray->win, netatom[NetSystemTrayOrientation], XA_CARDINAL, 32,
-@@ -3416,8 +3433,14 @@
+@@ -3416,12 +3427,18 @@
  	x -= w;
  	XMoveResizeWindow(dpy, systray->win, x, m->by + vp, w, bh);
  	wc.x = x; wc.y = m->by + vp; wc.width = w; wc.height = bh;
@@ -296,7 +268,13 @@
  	XMapWindow(dpy, systray->win);
  	XMapSubwindows(dpy, systray->win);
  	/* redraw background */
-@@ -3621,9 +3644,10 @@
+-	XSetForeground(dpy, drw->gc, scheme[SchemeNorm][ColBg].pixel);
+-	XFillRectangle(dpy, systray->win, drw->gc, 0, 0, w, bh);
++	XSetWindowBackground(dpy, systray->win, scheme[SchemeNorm][ColBg].pixel);
++	XClearWindow(dpy, systray->win);
+ 	XSync(dpy, False);
+ }
+@@ -3621,9 +3638,10 @@
  {
  	loadxrdb();
    	int i;
@@ -308,7 +286,7 @@
    	}
    	drawbar(selmon);
    	focus(NULL);
-@@ -3647,6 +3671,43 @@
+@@ -3647,6 +3665,43 @@
  }
  
  void
