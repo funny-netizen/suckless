@@ -1,0 +1,354 @@
+--- a/config.h
++++ b/config.h
+@@ -24,6 +24,8 @@
+     "Noto Color Emoji:size=17"
+ };
+ static const char dmenufont[]       = "monospace:size=10";
++static unsigned int baralpha        = 0xd0;
++static unsigned int borderalpha     = OPAQUE;
+ static char normbgcolor[]           = "#222222";
+ static char normbordercolor[]       = "#444444";
+ static char normfgcolor[]           = "#bbbbbb";
+--- a/config.def.h
++++ b/config.def.h
+@@ -19,6 +19,8 @@
+ static const int sidepad            = 15;       /* horizontal padding of bar */
+ static const char *fonts[]          = { "monospace:size=10" };
+ static const char dmenufont[]       = "monospace:size=10";
++static unsigned int baralpha        = 0xd0;
++static unsigned int borderalpha     = OPAQUE;
+ static char normbgcolor[]           = "#222222";
+ static char normbordercolor[]       = "#444444";
+ static char normfgcolor[]           = "#bbbbbb";
+--- a/config.mk
++++ b/config.mk
+@@ -23,7 +23,7 @@
+ 
+ # includes and libs
+ INCS = -I${X11INC} -I${FREETYPEINC}
+-LIBS = -L${X11LIB} -lX11 ${XINERAMALIBS} ${FREETYPELIBS}
++LIBS = -L${X11LIB} -lX11 ${XINERAMALIBS} ${FREETYPELIBS} -lXrender
+ 
+ # flags
+ CPPFLAGS = -D_DEFAULT_SOURCE -D_BSD_SOURCE -D_XOPEN_SOURCE=700L -DVERSION=\"${VERSION}\" ${XINERAMAFLAGS}
+--- a/drw.c
++++ b/drw.c
+@@ -47,7 +47,7 @@
+ }
+ 
+ Drw *
+-drw_create(Display *dpy, int screen, Window root, unsigned int w, unsigned int h)
++drw_create(Display *dpy, int screen, Window root, unsigned int w, unsigned int h, Visual *visual, unsigned int depth, Colormap cmap)
+ {
+ 	Drw *drw = ecalloc(1, sizeof(Drw));
+ 
+@@ -56,8 +56,11 @@
+ 	drw->root = root;
+ 	drw->w = w;
+ 	drw->h = h;
+-	drw->drawable = XCreatePixmap(dpy, root, w, h, DefaultDepth(dpy, screen));
+-	drw->gc = XCreateGC(dpy, root, 0, NULL);
++	drw->visual = visual;
++	drw->depth = depth;
++	drw->cmap = cmap;
++	drw->drawable = XCreatePixmap(dpy, root, w, h, depth);
++	drw->gc = XCreateGC(dpy, drw->drawable, 0, NULL);
+ 	XSetLineAttributes(dpy, drw->gc, 1, LineSolid, CapButt, JoinMiter);
+ 
+ 	return drw;
+@@ -73,7 +76,7 @@
+ 	drw->h = h;
+ 	if (drw->drawable)
+ 		XFreePixmap(drw->dpy, drw->drawable);
+-	drw->drawable = XCreatePixmap(drw->dpy, drw->root, w, h, DefaultDepth(drw->dpy, drw->screen));
++	drw->drawable = XCreatePixmap(drw->dpy, drw->root, w, h, drw->depth);
+ }
+ 
+ void
+@@ -167,20 +170,20 @@
+ }
+ 
+ void
+-drw_clr_create(Drw *drw, Clr *dest, const char *clrname)
++drw_clr_create(Drw *drw, Clr *dest, const char *clrname, unsigned int alpha)
+ {
+ 	if (!drw || !dest || !clrname)
+ 		return;
+ 
+-	if (!XftColorAllocName(drw->dpy, DefaultVisual(drw->dpy, drw->screen),
+-	                       DefaultColormap(drw->dpy, drw->screen),
++	if (!XftColorAllocName(drw->dpy, drw->visual, drw->cmap,
+ 	                       clrname, dest))
+ 		die("error, cannot allocate color '%s'", clrname);
++	dest->pixel = (dest->pixel & 0x00ffffffU) | (alpha << 24);
+ }
+ 
+ /* Create color schemes. */
+ Clr *
+-drw_scm_create(Drw *drw, char *clrnames[], size_t clrcount)
++drw_scm_create(Drw *drw, char *clrnames[], const unsigned int clralphas[], size_t clrcount)
+ {
+ 	size_t i;
+ 	Clr *ret;
+@@ -190,7 +193,7 @@
+ 		return NULL;
+ 
+ 	for (i = 0; i < clrcount; i++)
+-		drw_clr_create(drw, &ret[i], clrnames[i]);
++		drw_clr_create(drw, &ret[i], clrnames[i], clralphas[i]);
+ 	return ret;
+ }
+ 
+@@ -201,8 +204,7 @@
+ 		return;
+ 
+ 	/* c is typedef XftColor Clr */
+-	XftColorFree(drw->dpy, DefaultVisual(drw->dpy, drw->screen),
+-	             DefaultColormap(drw->dpy, drw->screen), c);
++	XftColorFree(drw->dpy, drw->visual, drw->cmap, c);
+ }
+ 
+ void
+@@ -273,9 +275,7 @@
+ 		XFillRectangle(drw->dpy, drw->drawable, drw->gc, x, y, w, h);
+ 		if (w < lpad)
+ 			return x + w;
+-		d = XftDrawCreate(drw->dpy, drw->drawable,
+-		                  DefaultVisual(drw->dpy, drw->screen),
+-		                  DefaultColormap(drw->dpy, drw->screen));
++		d = XftDrawCreate(drw->dpy, drw->drawable, drw->visual, drw->cmap);
+ 		x += lpad;
+ 		w -= lpad;
+ 	}
+--- a/drw.h
++++ b/drw.h
+@@ -20,6 +20,9 @@
+ 	Display *dpy;
+ 	int screen;
+ 	Window root;
++	Visual *visual;
++	unsigned int depth;
++	Colormap cmap;
+ 	Drawable drawable;
+ 	GC gc;
+ 	Clr *scheme;
+@@ -27,7 +30,7 @@
+ } Drw;
+ 
+ /* Drawable abstraction */
+-Drw *drw_create(Display *dpy, int screen, Window win, unsigned int w, unsigned int h);
++Drw *drw_create(Display *dpy, int screen, Window win, unsigned int w, unsigned int h, Visual *visual, unsigned int depth, Colormap cmap);
+ void drw_resize(Drw *drw, unsigned int w, unsigned int h);
+ void drw_free(Drw *drw);
+ 
+@@ -39,9 +42,9 @@
+ void drw_font_getexts(Fnt *font, const char *text, unsigned int len, unsigned int *w, unsigned int *h);
+ 
+ /* Colorscheme abstraction */
+-void drw_clr_create(Drw *drw, Clr *dest, const char *clrname);
++void drw_clr_create(Drw *drw, Clr *dest, const char *clrname, unsigned int alpha);
+ void drw_clr_free(Drw *drw, Clr *c);
+-Clr *drw_scm_create(Drw *drw, char *clrnames[], size_t clrcount);
++Clr *drw_scm_create(Drw *drw, char *clrnames[], const unsigned int clralphas[], size_t clrcount);
+ void drw_scm_free(Drw *drw, Clr *scm, size_t clrcount);
+ 
+ /* Cursor abstraction */
+--- a/dwm.c
++++ b/dwm.c
+@@ -59,6 +59,8 @@
+ #define HEIGHT(X)               ((X)->h + 2 * (X)->bw)
+ #define TAGMASK                 ((1 << LENGTH(tags)) - 1)
+ #define TEXTW(X)                (drw_fontset_getwidth(drw, (X)) + lrpad)
++
++#define OPAQUE                  0xffU
+ #define XRDB_LOAD_COLOR(R,V)    if (XrmGetResource(xrdb, R, NULL, &type, &value) == True) { \
+                                   if (value.addr != NULL && strnlen(value.addr, 8) == 7 && value.addr[0] == '#') { \
+                                     int i = 1; \
+@@ -321,6 +323,7 @@
+ static int xerrordummy(Display *dpy, XErrorEvent *ee);
+ static int xerrorstart(Display *dpy, XErrorEvent *ee);
+ static void xrdb(const Arg *arg);
++static void xinitvisual(void);
+ static void zoom(const Arg *arg);
+ 
+ /* variables */
+@@ -366,6 +369,10 @@
+ static Drw *drw;
+ static Monitor *mons, *selmon;
+ static Window root, wmcheckwin;
++static int useargb = 0;
++static Visual *visual;
++static int depth;
++static Colormap cmap;
+ 
+ /* configuration, allows nested code to access above variables */
+ #include "config.h"
+@@ -1082,7 +1089,7 @@
+ 					break;
+ 			if (i == ncache && ncache < LENGTH(cache)) {
+ 				strcpy(cache[ncache].hex, hex);
+-				drw_clr_create(drw, &cache[ncache].clr, hex);
++				drw_clr_create(drw, &cache[ncache].clr, hex, OPAQUE);
+ 				ncache++;
+ 			}
+ 			if (i < ncache) {
+@@ -1417,7 +1424,7 @@
+ {
+ 	unsigned int w = 0;
+ 	Client *i;
+-	if (showsystray)
++	if (showsystray && systray)
+ 		for (i = systray->icons; i; w += i->w + systrayspacing, i = i->next);
+ 	return w ? w + systrayspacing : 1;
+ }
+@@ -2678,7 +2685,8 @@
+ 	sw = DisplayWidth(dpy, screen);
+ 	sh = DisplayHeight(dpy, screen);
+ 	root = RootWindow(dpy, screen);
+-	drw = drw_create(dpy, screen, root, sw, sh);
++	xinitvisual();
++	drw = drw_create(dpy, screen, root, sw, sh, visual, depth, cmap);
+ 	if (!drw_fontset_create(drw, fonts, LENGTH(fonts)))
+ 		die("no fonts could be loaded.");
+ 	lrpad = drw->fonts->h;
+@@ -2715,9 +2723,10 @@
+ 	cursor[CurMove] = drw_cur_create(drw, XC_fleur);
+ 	/* init appearance */
+ 	scheme = ecalloc(LENGTH(colors) + 1, sizeof(Clr *));
+-	scheme[LENGTH(colors)] = drw_scm_create(drw, colors[0], 3);
++	unsigned int alphas[] = {borderalpha, baralpha, OPAQUE};
++	scheme[LENGTH(colors)] = drw_scm_create(drw, colors[0], alphas, 3);
+ 	for (i = 0; i < LENGTH(colors); i++)
+-		scheme[i] = drw_scm_create(drw, colors[i], 3);
++		scheme[i] = drw_scm_create(drw, colors[i], alphas, 3);
+ 	/* init system tray */
+ 	updatesystray();
+ 	/* init bars */
+@@ -3112,7 +3121,9 @@
+ 	Monitor *m;
+ 	XSetWindowAttributes wa = {
+ 		.override_redirect = True,
+-		.background_pixmap = ParentRelative,
++		.background_pixel = 0,
++		.border_pixel = 0,
++		.colormap = cmap,
+ 		.event_mask = ButtonPressMask|ExposureMask
+ 	};
+ 	XClassHint ch = {"dwm", "dwm"};
+@@ -3122,11 +3133,11 @@
+ 		w = m->ww - 2 * sp;
+ 		if (showsystray && m == systraytomon(m) && !systrayonleft)
+ 			w -= getsystraywidth();
+-		m->barwin = XCreateWindow(dpy, root, m->wx + sp, m->by + vp, w, bh, 0, DefaultDepth(dpy, screen),
+-				CopyFromParent, DefaultVisual(dpy, screen),
+-				CWOverrideRedirect|CWBackPixmap|CWEventMask, &wa);
++		m->barwin = XCreateWindow(dpy, root, m->wx + sp, m->by + vp, w, bh, 0, depth,
++				InputOutput, visual,
++				CWOverrideRedirect|CWBackPixel|CWBorderPixel|CWColormap|CWEventMask, &wa);
+ 		XDefineCursor(dpy, m->barwin, cursor[CurNormal]->cursor);
+-		if (showsystray && m == systraytomon(m))
++		if (showsystray && systray && m == systraytomon(m))
+ 			XMapRaised(dpy, systray->win);
+ 		XMapRaised(dpy, m->barwin);
+ 		XSetClassHint(dpy, m->barwin, &ch);
+@@ -3363,7 +3374,13 @@
+ void
+ updatesystray(void)
+ {
+-	XSetWindowAttributes wa;
++	XSetWindowAttributes wa = {
++		.override_redirect = True,
++		.background_pixel = 0,
++		.border_pixel = 0,
++		.colormap = cmap,
++		.event_mask = ButtonPressMask|ExposureMask
++	};
+ 	XWindowChanges wc;
+ 	Client *i;
+ 	Monitor *m = systraytomon(NULL);
+@@ -3379,9 +3396,9 @@
+ 		/* init systray */
+ 		if (!(systray = (Systray *)calloc(1, sizeof(Systray))))
+ 			die("fatal: could not malloc() %u bytes\n", sizeof(Systray));
+-		systray->win = XCreateSimpleWindow(dpy, root, x, m->by + vp, w, bh, 0, 0, scheme[SchemeSel][ColBg].pixel);
+-		wa.event_mask        = ButtonPressMask | ExposureMask;
+-		wa.override_redirect = True;
++		systray->win = XCreateWindow(dpy, root, x, m->by + vp, w, bh, 0, depth,
++				InputOutput, visual,
++				CWOverrideRedirect|CWBackPixel|CWBorderPixel|CWColormap|CWEventMask, &wa);
+ 		wa.background_pixel  = scheme[SchemeNorm][ColBg].pixel;
+ 		XSelectInput(dpy, systray->win, SubstructureNotifyMask);
+ 		XChangeProperty(dpy, systray->win, netatom[NetSystemTrayOrientation], XA_CARDINAL, 32,
+@@ -3416,8 +3433,14 @@
+ 	x -= w;
+ 	XMoveResizeWindow(dpy, systray->win, x, m->by + vp, w, bh);
+ 	wc.x = x; wc.y = m->by + vp; wc.width = w; wc.height = bh;
+-	wc.stack_mode = Above; wc.sibling = m->barwin;
+-	XConfigureWindow(dpy, systray->win, CWX|CWY|CWWidth|CWHeight|CWSibling|CWStackMode, &wc);
++	wc.stack_mode = Above;
++	if (m->barwin) {
++		wc.sibling = m->barwin;
++		XConfigureWindow(dpy, systray->win, CWX|CWY|CWWidth|CWHeight|CWSibling|CWStackMode, &wc);
++	} else {
++		XConfigureWindow(dpy, systray->win, CWX|CWY|CWWidth|CWHeight|CWStackMode, &wc);
++	}
++
+ 	XMapWindow(dpy, systray->win);
+ 	XMapSubwindows(dpy, systray->win);
+ 	/* redraw background */
+@@ -3621,9 +3644,10 @@
+ {
+ 	loadxrdb();
+   	int i;
++  	unsigned int alphas[] = {borderalpha, baralpha, OPAQUE};
+   	for (i = 0; i < LENGTH(colors) + 1; i++) {
+ 		drw_scm_free(drw, scheme[i], 3);
+-    	scheme[i] = drw_scm_create(drw, colors[i < LENGTH(colors) ? i : 0], 3);
++    	scheme[i] = drw_scm_create(drw, colors[i < LENGTH(colors) ? i : 0], alphas, 3);
+   	}
+   	drawbar(selmon);
+   	focus(NULL);
+@@ -3647,6 +3671,43 @@
+ }
+ 
+ void
++xinitvisual(void)
++{
++	XVisualInfo *infos;
++	XRenderPictFormat *fmt;
++	int nitems;
++	int i;
++
++	XVisualInfo tpl = {
++		.screen = screen,
++		.depth = 32,
++		.class = TrueColor
++	};
++	long masks = VisualScreenMask | VisualDepthMask | VisualClassMask;
++
++	infos = XGetVisualInfo(dpy, masks, &tpl, &nitems);
++	visual = NULL;
++	for(i = 0; i < nitems; i++) {
++		fmt = XRenderFindVisualFormat(dpy, infos[i].visual);
++		if (fmt->type == PictTypeDirect && fmt->direct.alphaMask) {
++			visual = infos[i].visual;
++			depth = infos[i].depth;
++			cmap = XCreateColormap(dpy, root, visual, AllocNone);
++			useargb = 1;
++			break;
++		}
++	}
++
++	XFree(infos);
++
++	if (!visual) {
++		visual = DefaultVisual(dpy, screen);
++		depth = DefaultDepth(dpy, screen);
++		cmap = DefaultColormap(dpy, screen);
++	}
++}
++
++void
+ zoom(const Arg *arg)
+ {
+ 	Client *c = selmon->sel;

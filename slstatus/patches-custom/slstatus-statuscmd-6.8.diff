@@ -1,0 +1,140 @@
+--- a/slstatus.c
++++ b/slstatus.c
+@@ -17,8 +17,14 @@
+ 	const char *args;
+ };
+ 
++#define STATUSCLICK_SECTIONS 7
++#define STATUSCLICK_FILE "/Projects/suckless/scripts/statusclick"
++
+ char buf[1024];
+ static volatile sig_atomic_t done;
++static volatile sig_atomic_t clicked;
++static volatile sig_atomic_t clickbutton;
++static volatile sig_atomic_t clicksection;
+ static Display *dpy;
+ 
+ #include "config.h"
+@@ -30,6 +36,89 @@
+ 		done = 1;
+ }
+ 
++/* statuscmd: dwm sends SIGRTMIN+section via sigqueue() with the mouse button
++ * in si_value.sival_int when a clickable status section is clicked.
++ * Sections 1..7 correspond to \001..\007 markers in config.h. */
++static void
++statusclick(int signum, siginfo_t *si, void *ucontext)
++{
++	(void)ucontext;
++	if (si->si_code != SI_QUEUE)
++		return;
++	clickbutton = si->si_value.sival_int;
++	clicksection = signum - SIGRTMIN;
++	clicked = 1;
++}
++
++static void
++spawnstatuscmd(const char *cmd)
++{
++	char *buf;
++	size_t n;
++
++	if (!cmd || !*cmd)
++		return;
++	n = strlen(cmd) + sizeof("() >/dev/null 2>&1 &");
++	if (!(buf = malloc(n)))
++		return;
++	snprintf(buf, n, "(%s) >/dev/null 2>&1 &", cmd);
++	system(buf);
++	free(buf);
++}
++
++static const char *
++defaultclickcmd(int section)
++{
++	switch (section) {
++	case 1:  return "pavucontrol -t 3";
++	case 2:  return "\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/network-click.sh\"";
++	case 3:
++	case 4:  return "\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/monitor-click.sh\" htop";
++	case 5:
++	case 6:  return "\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/monitor-click.sh\" nvtop";
++	case 7:  return "\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/calendar-click.sh\"";
++	}
++	return NULL;
++}
++
++/* Click actions are read at click time from ~/Projects/suckless/scripts/statusclick
++ * so they can be edited without recompiling. If the file is absent, built-in
++ * defaults derived from the reference deployment are used. */
++static void
++runstatusclick(int section, int button)
++{
++	char path[512], line[1024], cmd[900];
++	const char *home, *fallback;
++	int sec, btn;
++	FILE *f;
++	size_t n;
++
++	if (section < 1 || section > STATUSCLICK_SECTIONS || button < 1)
++		return;
++
++	if (!(home = getenv("HOME"))
++	|| snprintf(path, sizeof path, "%s%s", home, STATUSCLICK_FILE) >= (int)sizeof path
++	|| !(f = fopen(path, "r"))) {
++		if ((fallback = defaultclickcmd(section)) && button == 1)
++			spawnstatuscmd(fallback);
++		return;
++	}
++
++	while (fgets(line, sizeof line, f)) {
++		if (line[0] == '#' || line[0] == '\n' || line[0] == '\r')
++			continue;
++		if (sscanf(line, "%d|%d|%899[^\n]", &sec, &btn, cmd) == 3
++		&& sec == section && btn == button) {
++			n = strlen(cmd);
++			while (n > 0 && (cmd[n - 1] == '\r' || cmd[n - 1] == '\n'))
++				cmd[--n] = '\0';
++			spawnstatuscmd(cmd);
++			break;
++		}
++	}
++	fclose(f);
++}
++
+ static void
+ difftimespec(struct timespec *res, struct timespec *a, struct timespec *b)
+ {
+@@ -50,7 +139,7 @@
+ 	struct sigaction act;
+ 	struct timespec start, current, diff, intspec, wait;
+ 	size_t i, len;
+-	int sflag, ret;
++	int sflag, ret, button, section;
+ 	char status[MAXLEN];
+ 	const char *res;
+ 
+@@ -78,11 +167,23 @@
+ 	sigaction(SIGTERM, &act, NULL);
+ 	act.sa_flags |= SA_RESTART;
+ 	sigaction(SIGUSR1, &act, NULL);
++	memset(&act, 0, sizeof(act));
++	act.sa_sigaction = statusclick;
++	act.sa_flags = SA_SIGINFO | SA_RESTART;
++	for (i = 1; i <= STATUSCLICK_SECTIONS; i++)
++		sigaction(SIGRTMIN + i, &act, NULL);
+ 
+ 	if (!sflag && !(dpy = XOpenDisplay(NULL)))
+ 		die("XOpenDisplay: Failed to open display");
+ 
+ 	do {
++		if (clicked) {
++			button = clickbutton;
++			section = clicksection;
++			clicked = 0;
++			runstatusclick(section, button);
++		}
++
+ 		if (clock_gettime(CLOCK_MONOTONIC, &start) < 0)
+ 			die("clock_gettime:");
+ 

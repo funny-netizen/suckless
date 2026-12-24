@@ -5,8 +5,11 @@
  *
  * font: see http://freedesktop.org/software/fontconfig/fontconfig-user.html
  */
+
+#include "../themes/current.h"
+
 static char *font = "JetBrainsMono Nerd Font:size=19:antialias=true:autohint=true";
-static int borderpx = 2;
+static int borderpx = 0;
 
 /*
  * What program is execed by st depends of these precedence rules:
@@ -68,18 +71,6 @@ static unsigned int blinktimeout = 800;
 static unsigned int cursorthickness = 2;
 
 /*
- * 1: render most of the lines/blocks characters without using the font for
- *    perfect alignment between cells (U2500 - U259F except dashes/diagonals).
- *    Bold affects lines thickness if boxdraw_bold is not 0. Italic is ignored.
- * 0: disable (render all U25XX glyphs normally from the font).
- */
-const int boxdraw = 0;
-const int boxdraw_bold = 0;
-
-/* braille (U28XX):  1: render as adjacent "pixels",  0: use font */
-const int boxdraw_braille = 0;
-
-/*
  * bell volume. It must be a value between -100 and 100. Use 0 for disabling
  * it
  */
@@ -105,38 +96,43 @@ char *termname = "st-256color";
  */
 unsigned int tabspaces = 8; /* must be > 0 */
 
+/* boxdraw */
+const int boxdraw = 1;
+const int boxdraw_bold = 1;
+const int boxdraw_braille = 0;
+
 /* bg opacity */
 float alpha = 0.8;
 
 /* Terminal colors (16 first used in escape sequence) */
 static const char *colorname[] = {
-	/* 8 normal colors */
-	"black",
-	"red3",
-	"green3",
-	"yellow3",
-	"blue2",
-	"magenta3",
-	"cyan3",
-	"gray90",
+	/* 8 normal colors (Tokyo Night Purple Dark) */
+	C_BLACK,   /* black */
+	C_RED,     /* red */
+	C_GREEN,   /* green */
+	C_YELLOW,  /* yellow */
+	C_BLUE,    /* blue (purple accent) */
+	C_PURPLE,  /* magenta (storm blue accent) */
+	C_CYAN,    /* cyan */
+	C_FG_DIM,  /* white (fg dim) */
 
 	/* 8 bright colors */
-	"gray50",
-	"red",
-	"green",
-	"yellow",
-	"#5c5cff",
-	"magenta",
-	"cyan",
-	"white",
+	C_BLACK_BR,   /* bright black */
+	C_RED_BR,     /* bright red */
+	C_GREEN_BR,   /* bright green */
+	C_YELLOW_BR,  /* bright yellow */
+	C_BLUE_BR,    /* bright blue */
+	C_PURPLE_BR,  /* bright magenta */
+	C_CYAN_BR,    /* bright cyan */
+	C_FG,         /* bright white (fg) */
 
 	[255] = 0,
 
 	/* more colors can be added after 255 to use with DefaultXX */
-	"#cccccc",
-	"#555555",
-	"gray90", /* default foreground colour */
-	"black", /* default background colour */
+	C_FG,      /* cursor */
+	C_PURPLE,  /* reverse cursor */
+	C_FG,      /* default foreground colour */
+	C_BG,      /* default background colour */
 };
 
 
@@ -304,7 +300,7 @@ static Key key[] = {
 	{ XK_KP_Delete,     XK_ANY_MOD,     "\033[3~",      +1,    0},
 	{ XK_KP_Multiply,   XK_ANY_MOD,     "\033Oj",       +2,    0},
 	{ XK_KP_Add,        XK_ANY_MOD,     "\033Ok",       +2,    0},
-	{ XK_KP_Enter,      ShiftMask,      "\n",            0,    0}, /* Shift+Enter: newline (kitty-style) */
+	{ XK_KP_Enter,      ShiftMask,      "\n",            0,    0}, /* Shift+Enter: newline */
 	{ XK_KP_Enter,      XK_ANY_MOD,     "\033OM",       +2,    0},
 	{ XK_KP_Enter,      XK_ANY_MOD,     "\r",           -1,    0},
 	{ XK_KP_Subtract,   XK_ANY_MOD,     "\033Om",       +2,    0},
@@ -358,7 +354,7 @@ static Key key[] = {
 	{ XK_Right,         XK_ANY_MOD,     "\033OC",        0,   +1},
 	{ XK_ISO_Left_Tab,  ShiftMask,      "\033[Z",        0,    0},
 	{ XK_Return,        Mod1Mask,       "\033\r",        0,    0},
-	{ XK_Return,        ShiftMask,      "\n",            0,    0}, /* Shift+Enter: newline (kitty-style) */
+	{ XK_Return,        ShiftMask,      "\n",            0,    0}, /* Shift+Enter: newline */
 	{ XK_Return,        XK_ANY_MOD,     "\r",            0,    0},
 	{ XK_Insert,        ShiftMask,      "\033[4l",      -1,    0},
 	{ XK_Insert,        ShiftMask,      "\033[2;2~",    +1,    0},
@@ -373,7 +369,7 @@ static Key key[] = {
 	{ XK_Delete,        XK_ANY_MOD,     "\033[P",       -1,    0},
 	{ XK_Delete,        XK_ANY_MOD,     "\033[3~",      +1,    0},
 	{ XK_BackSpace,     XK_NO_MOD,      "\177",          0,    0},
-	{ XK_BackSpace,     ControlMask,    "\033\177",      0,    0},  /* Ctrl+Backspace: word delete backward */
+	{ XK_BackSpace,     ControlMask,    "\033\177",      0,    0}, /* Ctrl+Backspace: backward word delete */
 	{ XK_BackSpace,     Mod1Mask,       "\033\177",      0,    0},
 	{ XK_Home,          ShiftMask,      "\033[2J",       0,   -1},
 	{ XK_Home,          ShiftMask,      "\033[1;2H",     0,   +1},
@@ -501,4 +497,4 @@ static char ascii_printable[] =
 /*
  * The amount of lines scrollback can hold before it wraps around.
  */
-unsigned int scrollback_lines = 5000;
+unsigned int scrollback_lines = 1000;

@@ -1,0 +1,89 @@
+--- a/dwm.c
++++ b/dwm.c
+@@ -306,6 +306,8 @@
+ static void updatewindowtype(Client *c);
+ static void updatewmhints(Client *c);
+ static void view(const Arg *arg);
++static void viewtoleft(const Arg *arg);
++static void viewtoright(const Arg *arg);
+ static Client *wintoclient(Window w);
+ static Monitor *wintomon(Window w);
+ static Client *wintosystrayicon(Window w);
+@@ -1404,6 +1406,8 @@
+ 	{ "incnmaster",     incnmaster,     ARG_INT    },
+ 	{ "setmfact",       setmfact,       ARG_FLOAT  },
+ 	{ "view",           view,           ARG_UINT   },
++	{ "viewtoleft",     viewtoleft,     ARG_NONE   },
++	{ "viewtoright",    viewtoright,    ARG_NONE   },
+ 	{ "tag",            tag,            ARG_UINT   },
+ 	{ "tagview",        tagview,        ARG_UINT   },
+ 	{ "toggleview",     toggleview,     ARG_UINT   },
+@@ -3324,6 +3328,68 @@
+ 	arrange(selmon);
+ }
+ 
++void
++viewtoleft(const Arg *arg)
++{
++	unsigned int target;
++	Client *c;
++	int found;
++
++	(void)arg;
++	if (__builtin_popcount(selmon->tagset[selmon->seltags] & TAGMASK) != 1)
++		return;
++	target = selmon->tagset[selmon->seltags];
++	if (target <= 1)
++		return;
++	do {
++		target >>= 1;
++		found = 0;
++		for (c = selmon->clients; c; c = c->next)
++			if (c->tags & target) {
++				found = 1;
++				break;
++			}
++		if (found) {
++			selmon->seltags ^= 1;
++			selmon->tagset[selmon->seltags] = target;
++			focus(NULL);
++			arrange(selmon);
++			break;
++		}
++	} while (target > 1);
++}
++
++void
++viewtoright(const Arg *arg)
++{
++	unsigned int target;
++	Client *c;
++	int found;
++
++	(void)arg;
++	if (__builtin_popcount(selmon->tagset[selmon->seltags] & TAGMASK) != 1)
++		return;
++	target = selmon->tagset[selmon->seltags];
++	if (target >= (TAGMASK >> 1) + 1)
++		return;
++	do {
++		target <<= 1;
++		found = 0;
++		for (c = selmon->clients; c; c = c->next)
++			if (c->tags & target) {
++				found = 1;
++				break;
++			}
++		if (found) {
++			selmon->seltags ^= 1;
++			selmon->tagset[selmon->seltags] = target;
++			focus(NULL);
++			arrange(selmon);
++			break;
++		}
++	} while (target < (TAGMASK >> 1) + 1);
++}
++
+ Client *
+ wintoclient(Window w)
+ {

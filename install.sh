@@ -1,4 +1,3 @@
-#!/bin/sh
 # install.sh - build & install suckless projects (dwm, st, dmenu, slstatus, tabbed)
 #              that changed since the installed binary; install the dwm
 #              X session entry.
@@ -23,8 +22,10 @@ changed() {
 	ch_proj=$1
 	ch_installed="$PREFIX/bin/$ch_proj"
 
+	# always rebuild if installed binary missing
 	[ -e "$ch_installed" ] || return 0
 
+	# check source files (excluding patches/ and .git) are newer than installed binary
 	if [ -n "$(find "$ROOT/$ch_proj" -path "$ROOT/$ch_proj/patches*" -prune \
 		-o -path "$ROOT/$ch_proj/.git" -prune \
 		-o -type f \( -name '*.c' -o -name '*.h' -o -name 'Makefile' \
@@ -34,6 +35,7 @@ changed() {
 		return 0
 	fi
 
+	# for dwm, st, dmenu, tabbed, also check themes
 	case "$ch_proj" in
 	dwm | st | dmenu | tabbed)
 		[ -z "$(find "$ROOT/themes" -maxdepth 1 -type f -name '*.h' \

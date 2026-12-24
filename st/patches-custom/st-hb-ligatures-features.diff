@@ -1,0 +1,15 @@
+--- a/hb.c
++++ b/hb.c
+@@ -38,7 +38,11 @@
+  * e. g.
+  * FEATURE('c', 'a', 'l', 't'), FEATURE('d', 'l', 'i', 'g')
+  */
+-hb_feature_t features[] = { };
++hb_feature_t features[] = {
++	FEATURE('c', 'a', 'l', 't'), /* JetBrainsMono ligatures are calt-based */
++	FEATURE('l', 'i', 'g', 'a'),
++	FEATURE('c', 'l', 'i', 'g')
++};
+ 
+ void
+ hbunloadfonts()

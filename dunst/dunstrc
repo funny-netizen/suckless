@@ -26,7 +26,7 @@
     icon_path = ~/.local/share/icons/candy-icons-master/apps/scalable:~/.local/share/icons/candy-icons-master/devices/scalable:/usr/share/icons/hicolor
 
     progress_bar_height = 8     # hint int:value (scripts/volume*.sh)
-    progress_bar_frame_width = 1
+    progress_bar_frame_width = 0
 
     mouse_left_click = close_current
     mouse_middle_click = do_action

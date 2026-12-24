@@ -20,6 +20,7 @@
  *
  * To understand everything else, start reading main().
  */
+#include <ctype.h>
 #include <errno.h>
 #include <locale.h>
 #include <signal.h>
@@ -27,6 +28,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -35,6 +37,7 @@
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xproto.h>
+#include <X11/Xresource.h>
 #include <X11/Xutil.h>
 #ifdef XINERAMA
 #include <X11/extensions/Xinerama.h>
@@ -56,6 +59,23 @@
 #define HEIGHT(X)               ((X)->h + 2 * (X)->bw)
 #define TAGMASK                 ((1 << LENGTH(tags)) - 1)
 #define TEXTW(X)                (drw_fontset_getwidth(drw, (X)) + lrpad)
+
+#define OPAQUE                  0xffU
+#define XRDB_LOAD_COLOR(R,V)    if (XrmGetResource(xrdb, R, NULL, &type, &value) == True) { \
+                                  if (value.addr != NULL && strnlen(value.addr, 8) == 7 && value.addr[0] == '#') { \
+                                    int i = 1; \
+                                    for (; i <= 6; i++) { \
+                                      if (value.addr[i] < 48) break; \
+                                      if (value.addr[i] > 57 && value.addr[i] < 65) break; \
+                                      if (value.addr[i] > 70 && value.addr[i] < 97) break; \
+                                      if (value.addr[i] > 102) break; \
+                                    } \
+                                    if (i == 7) { \
+                                      strncpy(V, value.addr, 7); \
+                                      V[7] = '\0'; \
+                                    } \
+                                  } \
+                                }
 
 #define SYSTEM_TRAY_REQUEST_DOCK    0
 /* XEMBED messages */
@@ -102,7 +122,6 @@ typedef struct Client Client;
 struct Client {
 	char name[256];
 	float mina, maxa;
-	float cfact;
 	int x, y, w, h;
 	int oldx, oldy, oldw, oldh;
 	int basew, baseh, incw, inch, maxw, maxh, minw, minh, hintsvalid;
@@ -163,13 +182,13 @@ typedef struct {
 	int rightgap, topgap; /* >0: floating at top-right of workarea with this gap; 0 = centered */
 } Rule;
 
-typedef struct Systray   Systray;
-struct Systray {
+typedef struct {
 	Window win;
 	Client *icons;
-};
+} Systray;
 
 /* function declarations */
+static void applyfilerules(Client *c);
 static void applyrules(Client *c);
 static int applysizehints(Client *c, int *x, int *y, int *w, int *h, int interact);
 static void arrange(Monitor *m);
@@ -186,10 +205,12 @@ static void configure(Client *c);
 static void configurenotify(XEvent *e);
 static void configurerequest(XEvent *e);
 static Monitor *createmon(void);
+static void cyclelayout(const Arg *arg);
 static void destroynotify(XEvent *e);
 static void detach(Client *c);
 static void detachstack(Client *c);
 static Monitor *dirtomon(int dir);
+static Client *dirtarget(const Arg *arg);
 static void drawbar(Monitor *m);
 static void drawbars(void);
 static void drawstatus(int x, int w, const char *text);
@@ -198,11 +219,16 @@ static void expose(XEvent *e);
 static void focus(Client *c);
 static void focusdir(const Arg *arg);
 static void focusin(XEvent *e);
+static void fibonacci(Monitor *m, int s);
+static void dwindle(Monitor *m);
+static void spiral(Monitor *m);
 static void focusmon(const Arg *arg);
 static void focusstack(const Arg *arg);
+static void followtags(Client *c);
+static void getgaps(Monitor *m, int *oh, int *ov, int *ih, int *iv, unsigned int *nc);
+static pid_t getstatusbarpid(void);
 static Atom getatomprop(Client *c, Atom prop);
 static int getrootptr(int *x, int *y);
-static pid_t getstatusbarpid(void);
 static long getstate(Window w);
 static unsigned int getsystraywidth();
 static int gettextprop(Window w, Atom atom, char *text, unsigned int size);
@@ -211,6 +237,8 @@ static void grabkeys(void);
 static void incnmaster(const Arg *arg);
 static void keypress(XEvent *e);
 static void killclient(const Arg *arg);
+static void loadkeys(void);
+static void loadxrdb(void);
 static void manage(Window w, XWindowAttributes *wa);
 static void mappingnotify(XEvent *e);
 static void maprequest(XEvent *e);
@@ -223,6 +251,7 @@ static Client *nexttiled(Client *c);
 static void pop(Client *c);
 static void propertynotify(XEvent *e);
 static void quit(const Arg *arg);
+static void reloadkeys(const Arg *arg);
 static Monitor *recttomon(int x, int y, int w, int h);
 static void removesystrayicon(Client *i);
 static void resize(Client *c, int x, int y, int w, int h, int interact);
@@ -232,32 +261,40 @@ static void resizemouse(const Arg *arg);
 static void resizerequest(XEvent *e);
 static void restack(Monitor *m);
 static void run(void);
+static void runautostart(void);
 static void scan(void);
 static int sendevent(Window w, Atom proto, int m, long d0, long d1, long d2, long d3, long d4);
 static void sendmon(Client *c, Monitor *m);
 static void setclientstate(Client *c, long state);
 static void setfocus(Client *c);
 static void setfullscreen(Client *c, int fullscreen);
+static void setgaps(int oh, int ov, int ih, int iv);
+static void incrgaps(const Arg *arg);
+static void incrigaps(const Arg *arg);
+static void incrogaps(const Arg *arg);
+static void incrohgaps(const Arg *arg);
+static void incrovgaps(const Arg *arg);
+static void incrihgaps(const Arg *arg);
+static void incrivgaps(const Arg *arg);
+static void togglegaps(const Arg *arg);
+static void defaultgaps(const Arg *arg);
 static void setlayout(const Arg *arg);
-static void setcfact(const Arg *arg);
 static void setmfact(const Arg *arg);
 static void setup(void);
 static void seturgent(Client *c, int urg);
 static void showhide(Client *c);
 static void sigstatusbar(const Arg *arg);
-static void spawn(const Arg *arg);
+static int statuscodesize(const char *text);
 static unsigned int statuswidth(const char *text);
+static void spawn(const Arg *arg);
 static Monitor *systraytomon(Monitor *m);
 static void tag(const Arg *arg);
 static void tagmon(const Arg *arg);
-
-static void viewtoleft(const Arg *arg);
-static void viewtoright(const Arg *arg);
-static void tagtoleft(const Arg *arg);
-static void tagtoright(const Arg *arg);
-
+static void tagview(const Arg *arg);
+static void tile(Monitor *m);
 static void togglebar(const Arg *arg);
 static void togglefloating(const Arg *arg);
+static void togglefullscr(const Arg *arg);
 static void toggletag(const Arg *arg);
 static void toggleview(const Arg *arg);
 static void unfocus(Client *c, int setfocus);
@@ -277,25 +314,31 @@ static void updatetitle(Client *c);
 static void updatewindowtype(Client *c);
 static void updatewmhints(Client *c);
 static void view(const Arg *arg);
+static void viewtoleft(const Arg *arg);
+static void viewtoright(const Arg *arg);
 static Client *wintoclient(Window w);
 static Monitor *wintomon(Window w);
 static Client *wintosystrayicon(Window w);
 static int xerror(Display *dpy, XErrorEvent *ee);
 static int xerrordummy(Display *dpy, XErrorEvent *ee);
 static int xerrorstart(Display *dpy, XErrorEvent *ee);
+static void xrdb(const Arg *arg);
+static void xinitvisual(void);
 static void zoom(const Arg *arg);
 
-
 /* variables */
-static Systray *systray = NULL;
-static int refresh_systray_icons = 0;
+static const char autostartblocksh[] = "autostart_blocking.sh";
+static const char autostartsh[] = "autostart.sh";
 static const char broken[] = "broken";
-static char stext[512];
+static const char scriptdir[] = "/Projects/suckless/scripts";
+static Systray *systray = NULL;
+static char stext[1024];
 static int statussig;
 static pid_t statuspid = -1;
 static int screen;
 static int sw, sh;           /* X display screen geometry width, height */
 static int bh;               /* bar height */
+static int enablegaps = 1;   /* enables gaps, used by togglegaps */
 static int lrpad;            /* sum of left and right padding for text */
 static int vp;               /* vertical padding for bar */
 static int sp;               /* side padding for bar */
@@ -326,12 +369,31 @@ static Display *dpy;
 static Drw *drw;
 static Monitor *mons, *selmon;
 static Window root, wmcheckwin;
+static int useargb = 0;
+static Visual *visual;
+static int depth;
+static Colormap cmap;
 
 /* configuration, allows nested code to access above variables */
 #include "config.h"
 
 /* compile-time check if all tags fit into an unsigned int bit array. */
 struct NumTags { char limitexceeded[LENGTH(tags) > 31 ? -1 : 1]; };
+
+/* runtime keybindings, loaded from ~/Projects/suckless/scripts/keys */
+#define MAXRUNTIMEKEYS 512
+#define MAXRUNTIMECMDS 256
+typedef struct {
+	unsigned int mod;
+	KeySym keysym;
+	void (*func)(const Arg *);
+	Arg arg;
+} RuntimeKey;
+static RuntimeKey runtimekeys[MAXRUNTIMEKEYS];
+static int nruntimekeys;
+struct KeyCmd { char *cmd; const char **argv; };
+static struct KeyCmd keycmds[MAXRUNTIMECMDS];
+static int nkeycmds;
 
 /* function implementations */
 void
@@ -371,14 +433,76 @@ applyrules(Client *c)
 		XFree(ch.res_class);
 	if (ch.res_name)
 		XFree(ch.res_name);
+	c->tags = c->tags & TAGMASK ? c->tags & TAGMASK : c->mon->tagset[c->mon->seltags];
+}
 
-	/* follow: switch the view to the target tag if the rule matches */
-	if ((c->tags & TAGMASK) && !(c->tags & c->mon->tagset[c->mon->seltags])) {
-		Arg a = { .ui = c->tags & TAGMASK };
+void
+applyfilerules(Client *c)
+{
+	char path[512], line[512], cl[64], in[64], ti[64], extra;
+	const char *home, *class, *instance;
+	int tag, fl, mon, rg = 0, tg = 0, n, lineno = 0;
+	Monitor *m;
+	FILE *f;
+	XClassHint ch = { NULL, NULL };
+
+	if (!(home = getenv("HOME")))
+		return;
+	if (snprintf(path, sizeof path, "%s/Projects/suckless/scripts/rules", home) >= (int)sizeof path)
+		return;
+	if (!(f = fopen(path, "r")))
+		return;
+
+	XGetClassHint(dpy, c->win, &ch);
+	class    = ch.res_class ? ch.res_class : broken;
+	instance = ch.res_name  ? ch.res_name  : broken;
+
+	while (fgets(line, sizeof line, f)) {
+		lineno++;
+		if (line[0] == '#' || line[0] == '\n' || line[0] == '\r')
+			continue;
+		rg = 0;
+		tg = 0;
+		n = sscanf(line, "%63[^|]|%63[^|]|%63[^|]|%d|%d|%d|%d|%d %c",
+			cl, in, ti, &tag, &fl, &mon, &rg, &tg, &extra);
+		if (n == 6 || n == 7 || n == 8) {
+			if ((strcmp(cl, "*") && !strstr(class, cl))
+			|| (strcmp(in, "*") && !strstr(instance, in))
+			|| (strcmp(ti, "*") && !strstr(c->name, ti)))
+				continue;
+			if (tag > 0 && tag < 32)
+				c->tags = (1u << (tag - 1)) & TAGMASK;
+			if (fl == 0 || fl == 1)
+				c->isfloating = fl;
+			if (mon >= 0) {
+				for (m = mons; m && m->num != mon; m = m->next);
+				if (m)
+					c->mon = m;
+			}
+			if (rg > 0)
+				c->rightgap = rg;
+			if (tg > 0)
+				c->topgap = tg;
+		} else
+			fprintf(stderr, "dwm: rules: ignoring line %d of %s\n", lineno, path);
+	}
+	if (ch.res_class)
+		XFree(ch.res_class);
+	if (ch.res_name)
+		XFree(ch.res_name);
+	fclose(f);
+}
+
+void
+followtags(Client *c)
+{
+	Arg a;
+
+	if ((c->tags & TAGMASK)
+	&& !(c->tags & c->mon->tagset[c->mon->seltags])) {
+		a.ui = c->tags & TAGMASK;
 		view(&a);
 	}
-
-	c->tags = c->tags & TAGMASK ? c->tags & TAGMASK : c->mon->tagset[c->mon->seltags];
 }
 
 int
@@ -466,8 +590,7 @@ arrange(Monitor *m)
 void
 arrangemon(Monitor *m)
 {
-	strncpy(m->ltsymbol, m->lt[m->sellt]->symbol, sizeof(m->ltsymbol) - 1);
-	m->ltsymbol[sizeof(m->ltsymbol) - 1] = '\0';
+	snprintf(m->ltsymbol, sizeof(m->ltsymbol), "%s", m->lt[m->sellt]->symbol);
 	if (m->lt[m->sellt]->arrange)
 		m->lt[m->sellt]->arrange(m);
 }
@@ -505,6 +628,7 @@ buttonpress(XEvent *e)
 	Client *c;
 	Monitor *m;
 	XButtonPressedEvent *ev = &e->xbutton;
+	int stw = (showsystray && !systrayonleft) ? (int)getsystraywidth() : 0;
 
 	click = ClkRootWin;
 	/* focus monitor if necessary */
@@ -529,31 +653,32 @@ buttonpress(XEvent *e)
 			arg.ui = 1 << i;
 		} else if (ev->x < x + TEXTW(selmon->ltsymbol))
 			click = ClkLtSymbol;
-		else if (ev->x > selmon->ww - (int)statuswidth(stext) - getsystraywidth() - 2 * sp - 4) {
-			char buf[512];
+		else if (ev->x > selmon->ww - stw - 2 * sp - (int)statuswidth(stext) - 4) {
+			char buf[1024];
 			const char *p;
-			int sig = 0, sx;
+			int sig = 0, sx, codesz;
 			unsigned int segw;
 			size_t len;
 
 			click = ClkStatusText;
 			statussig = 0;
-			/* match drawbar()/drawstatus() placement: visible text starts at
-			 * ww - SW - systray - 2*sp - 4 (tw padding lrpad/2+2 and first-run
-			 * lpad lrpad/2-2 cancel), not ww - SW - 2 - systray */
-			sx = selmon->ww - (int)statuswidth(stext) - getsystraywidth() - 2 * sp - 4;
+			sx = selmon->ww - stw - 2 * sp - (int)statuswidth(stext) - 4;
 			for (p = stext; *p; ) {
 				if ((unsigned char)*p < ' ') {
-					int m = (unsigned char)*p++;
-
-					sig = (sig == m) ? 0 : m;
+					int s = (unsigned char)*p++;
+					sig = (sig == s) ? 0 : s;
+					continue;
+				}
+				if ((codesz = statuscodesize(p))) {
+					p += codesz;
 					continue;
 				}
 				len = 0;
-				while (*p && (unsigned char)*p >= ' ' && len < sizeof(buf) - 1)
+				while (*p && (unsigned char)*p >= ' '
+				&& !statuscodesize(p) && len < sizeof(buf) - 1)
 					buf[len++] = *p++;
 				buf[len] = '\0';
-				segw = statuswidth(buf);
+				segw = drw_fontset_getwidth(drw, buf);
 				if (ev->x < sx + (int)segw) {
 					statussig = sig;
 					break;
@@ -611,7 +736,7 @@ cleanup(void)
 
 	for (i = 0; i < CurLast; i++)
 		drw_cur_free(drw, cursor[i]);
-	for (i = 0; i < LENGTH(colors); i++)
+	for (i = 0; i < LENGTH(colors) + 1; i++)
 		drw_scm_free(drw, scheme[i], 3);
 	free(scheme);
 	XDestroyWindow(dpy, wmcheckwin);
@@ -679,11 +804,11 @@ clientmessage(XEvent *e)
 			/* use parents background color */
 			swa.background_pixel  = scheme[SchemeNorm][ColBg].pixel;
 			XChangeWindowAttributes(dpy, c->win, CWBackPixel, &swa);
-			sendevent(c->win, xatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_EMBEDDED_NOTIFY, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
+			sendevent(c->win, netatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_EMBEDDED_NOTIFY, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
 			/* FIXME not sure if I have to send these events, too */
-			sendevent(c->win, xatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_FOCUS_IN, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
-			sendevent(c->win, xatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_WINDOW_ACTIVATE, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
-			sendevent(c->win, xatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_MODALITY_ON, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
+			sendevent(c->win, netatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_FOCUS_IN, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
+			sendevent(c->win, netatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_WINDOW_ACTIVATE, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
+			sendevent(c->win, netatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_MODALITY_ON, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
 			XSync(dpy, False);
 			resizebarwin(selmon);
 			updatesystray();
@@ -824,8 +949,7 @@ createmon(void)
 	m->gappov = gappov;
 	m->lt[0] = &layouts[0];
 	m->lt[1] = &layouts[1 % LENGTH(layouts)];
-	strncpy(m->ltsymbol, layouts[0].symbol, sizeof(m->ltsymbol) - 1);
-	m->ltsymbol[sizeof(m->ltsymbol) - 1] = '\0';
+	snprintf(m->ltsymbol, sizeof(m->ltsymbol), "%s", layouts[0].symbol);
 	return m;
 }
 
@@ -882,7 +1006,7 @@ dirtomon(int dir)
 	return m;
 }
 
-/* colored status text: ^c#RRGGBB^ */
+/* status2d color code: ^c#RRGGBB^ */
 static int
 statuscodesize(const char *text)
 {
@@ -892,8 +1016,8 @@ statuscodesize(const char *text)
 		return 0;
 	for (i = 3; i < 9; i++)
 		if (!((text[i] >= '0' && text[i] <= '9')
-		      || (text[i] >= 'a' && text[i] <= 'f')
-		      || (text[i] >= 'A' && text[i] <= 'F')))
+		   || (text[i] >= 'a' && text[i] <= 'f')
+		   || (text[i] >= 'A' && text[i] <= 'F')))
 			return 0;
 	return text[9] == '^' ? 10 : 0;
 }
@@ -901,18 +1025,18 @@ statuscodesize(const char *text)
 static unsigned int
 statuswidth(const char *text)
 {
-	/* width of the visible text: ^c#RRGGBB^ codes and statuscmd
-	 * section markers (bytes < ' ') take no space */
-	char buf[512];
+	/* ^c#RRGGBB^ codes and statuscmd section markers (< ' ') take no space */
+	char buf[1024];
 	size_t len = 0;
+	int codesz;
 
 	while (*text) {
 		if ((unsigned char)*text < ' ') {
 			text++;
 			continue;
 		}
-		if (statuscodesize(text)) {
-			text += 10;
+		if ((codesz = statuscodesize(text))) {
+			text += codesz;
 			continue;
 		}
 		if (len < sizeof(buf) - 1)
@@ -932,7 +1056,7 @@ drawstatus(int x, int w, const char *text)
 	} cache[32];
 	static unsigned int ncache;
 	Clr *saved = drw->scheme, tmp[3];
-	char buf[512], hex[8];
+	char buf[1024], hex[8];
 	const char *p = text;
 	unsigned int i, sw;
 	size_t len = 0;
@@ -943,7 +1067,6 @@ drawstatus(int x, int w, const char *text)
 	tmp[ColBorder] = saved[ColBorder];
 	while (*p && w > 0) {
 		if ((codesz = statuscodesize(p)) || (unsigned char)*p < ' ') {
-			/* flush the pending run of visible text */
 			if (len) {
 				buf[len] = '\0';
 				sw = drw_fontset_getwidth(drw, buf) + lpad;
@@ -955,7 +1078,7 @@ drawstatus(int x, int w, const char *text)
 				if (!w)
 					break;
 			}
-			if (!codesz) { /* statuscmd section marker: not drawn */
+			if (!codesz) { /* statuscmd section marker */
 				p++;
 				continue;
 			}
@@ -966,7 +1089,7 @@ drawstatus(int x, int w, const char *text)
 					break;
 			if (i == ncache && ncache < LENGTH(cache)) {
 				strcpy(cache[ncache].hex, hex);
-				drw_clr_create(drw, &cache[ncache].clr, hex);
+				drw_clr_create(drw, &cache[ncache].clr, hex, OPAQUE);
 				ncache++;
 			}
 			if (i < ncache) {
@@ -999,18 +1122,18 @@ drawbar(Monitor *m)
 	if (!m->showbar)
 		return;
 
-	if(showsystray && m == systraytomon(m) && !systrayonleft)
+	if (showsystray && m == systraytomon(m) && !systrayonleft)
 		stw = getsystraywidth();
 
 	/* draw status first so it can be overdrawn by tags later */
 	if (m == selmon) { /* status is only drawn on selected monitor */
 		drw_setscheme(drw, scheme[SchemeNorm]);
 		tw = statuswidth(stext) + lrpad / 2 + 2; /* 2px extra right padding */
-// 		drw_text(drw, m->ww - tw - stw, 0, tw, bh, lrpad / 2 - 2, stext, 0);
 		drawstatus(m->ww - tw - stw - 2 * sp, tw, stext);
 	}
 
 	resizebarwin(m);
+
 	for (c = m->clients; c; c = c->next) {
 		occ |= c->tags == TAGMASK ? 0 : c->tags;
 		if (c->isurgent)
@@ -1032,7 +1155,7 @@ drawbar(Monitor *m)
 
 	if ((w = m->ww - tw - stw - x) > bh) {
 		if (m->sel) {
-			drw_setscheme(drw, scheme[SchemeNorm]);
+			drw_setscheme(drw, scheme[m == selmon ? SchemeSel : SchemeNorm]);
 			drw_text(drw, x, 0, w - 2 * sp, bh, lrpad / 2, m->sel->name, 0);
 			if (m->sel->isfloating)
 				drw_rect(drw, x + boxs, boxs, boxw, boxw, m->sel->isfixed, 0);
@@ -1041,7 +1164,7 @@ drawbar(Monitor *m)
 			drw_rect(drw, x, 0, w - 2 * sp, bh, 1, 1);
 		}
 	}
-	drw_map(drw, m->barwin, 0, 0, m->ww - stw, bh);
+	drw_map(drw, m->barwin, 0, 0, m->ww - 2 * sp - stw, bh);
 }
 
 void
@@ -1110,6 +1233,7 @@ focus(Client *c)
 	drawbars();
 }
 
+/* there are some broken focus acquiring clients needing extra handling */
 static Client *
 dirtarget(const Arg *arg)
 {
@@ -1133,30 +1257,30 @@ dirtarget(const Arg *arg)
 		if (!next)
 			next = s->mon->clients;
 
-		if (!ISVISIBLE(c) || c->isfloating != isfloating) // || HIDDEN(c)
+		if (!ISVISIBLE(c) || c->isfloating != isfloating)
 			continue;
 
 		switch (arg->i) {
-		case 0: // left
+		case 0: /* left */
 			dist = s->x - c->x - c->w;
 			client_score =
 				dirweight * MIN(abs(dist), abs(dist + s->mon->ww)) +
 				abs(s->y - c->y);
 			break;
-		case 1: // right
+		case 1: /* right */
 			dist = c->x - s->x - s->w;
 			client_score =
 				dirweight * MIN(abs(dist), abs(dist + s->mon->ww)) +
 				abs(c->y - s->y);
 			break;
-		case 2: // up
+		case 2: /* up */
 			dist = s->y - c->y - c->h;
 			client_score =
 				dirweight * MIN(abs(dist), abs(dist + s->mon->wh)) +
 				abs(s->x - c->x);
 			break;
 		default:
-		case 3: // down
+		case 3: /* down */
 			dist = c->y - s->y - s->h;
 			client_score =
 				dirweight * MIN(abs(dist), abs(dist + s->mon->wh)) +
@@ -1184,7 +1308,6 @@ focusdir(const Arg *arg)
 	}
 }
 
-/* push patch: tukar client fokus dengan tetangga searah di daftar tiled */
 void
 movedir(const Arg *arg)
 {
@@ -1202,12 +1325,12 @@ movedir(const Arg *arg)
 	if (!*ps || !*pf)
 		return;
 
-	if (s->next == f) { /* bersebelahan, s sebelum f */
+	if (s->next == f) {
 		tmp = f->next;
 		*ps = f;
 		f->next = s;
 		s->next = tmp;
-	} else if (f->next == s) { /* bersebelahan, f sebelum s */
+	} else if (f->next == s) {
 		tmp = s->next;
 		*pf = s;
 		s->next = f;
@@ -1224,7 +1347,6 @@ movedir(const Arg *arg)
 	restack(selmon);
 }
 
-/* there are some broken focus acquiring clients needing extra handling */
 void
 focusin(XEvent *e)
 {
@@ -1280,11 +1402,9 @@ getatomprop(Client *c, Atom prop)
 	int format;
 	unsigned long nitems, dl;
 	unsigned char *p = NULL;
-	Atom da, atom = None;
+	Atom da, atom = None, req = XA_ATOM;
 
-	/* FIXME getatomprop should return the number of items and a pointer to
-	 * the stored data instead of this workaround */
-	Atom req = XA_ATOM;
+	/* getatomprop returns a single Atom; XembedInfo needs its own request type */
 	if (prop == xatom[XembedInfo])
 		req = xatom[XembedInfo];
 
@@ -1299,6 +1419,16 @@ getatomprop(Client *c, Atom prop)
 	return atom;
 }
 
+unsigned int
+getsystraywidth()
+{
+	unsigned int w = 0;
+	Client *i;
+	if (showsystray && systray)
+		for (i = systray->icons; i; w += i->w + systrayspacing, i = i->next);
+	return w ? w + systrayspacing : 1;
+}
+
 pid_t
 getstatusbarpid(void)
 {
@@ -1308,30 +1438,25 @@ getstatusbarpid(void)
 	if (statuspid > 0) {
 		snprintf(buf, sizeof(buf), "/proc/%u/cmdline", statuspid);
 		if ((fp = fopen(buf, "r"))) {
-			fgets(buf, sizeof(buf), fp);
-			while ((c = strchr(str, '/')))
-				str = c + 1;
-			fclose(fp);
-			if (!strcmp(str, STATUSBAR))
-				return statuspid;
+			if (fgets(buf, sizeof(buf), fp)) {
+				str = buf;
+				while ((c = strchr(str, '/')))
+					str = c + 1;
+				fclose(fp);
+				if (!strcmp(str, STATUSBAR))
+					return statuspid;
+			} else
+				fclose(fp);
 		}
 	}
 	if (!(fp = popen("pidof -s "STATUSBAR, "r")))
 		return -1;
-	fgets(buf, sizeof(buf), fp);
+	if (!fgets(buf, sizeof(buf), fp)) {
+		pclose(fp);
+		return -1;
+	}
 	pclose(fp);
 	return strtol(buf, NULL, 10);
-}
-
-unsigned int
-getsystraywidth()
-{
-	unsigned int w = 0;
-	Client *i;
-	if(showsystray)
-		for(i = systray->icons; i; w += i->w + systrayspacing, i = i->next) ;
-// 	return w ? w + systrayspacing : 1;
-	return w ? w + systrayspacing + systraygap : 1;
 }
 
 int
@@ -1375,13 +1500,12 @@ gettextprop(Window w, Atom atom, char *text, unsigned int size)
 	if (!XGetTextProperty(dpy, w, &name, atom) || !name.nitems)
 		return 0;
 	if (name.encoding == XA_STRING) {
-		strncpy(text, (char *)name.value, size - 1);
+		snprintf(text, size, "%s", (char *)name.value);
 	} else if (XmbTextPropertyToTextList(dpy, &name, &list, &n) >= Success) {
 		if (n > 0 && *list)
-			strncpy(text, *list, size - 1);
+			snprintf(text, size, "%s", *list);
 		XFreeStringList(list);
 	}
-	text[size - 1] = '\0';
 	XFree(name.value);
 	return 1;
 }
@@ -1407,12 +1531,307 @@ grabbuttons(Client *c, int focused)
 	}
 }
 
+enum { ARG_NONE, ARG_INT, ARG_FLOAT, ARG_UINT, ARG_SPAWN, ARG_LAYOUT };
+
+typedef struct {
+	const char *name;
+	void (*func)(const Arg *);
+	int argtype;
+} KeyFunc;
+
+static const KeyFunc keyfuncs[] = {
+	{ "spawn",          spawn,          ARG_SPAWN  },
+	{ "killclient",     killclient,     ARG_NONE   },
+	{ "togglebar",      togglebar,      ARG_NONE   },
+	{ "togglefloating", togglefloating, ARG_NONE   },
+	{ "togglefullscr",  togglefullscr,  ARG_NONE   },
+	{ "zoom",           zoom,           ARG_NONE   },
+	{ "quit",           quit,           ARG_NONE   },
+	{ "xrdb",           xrdb,           ARG_NONE   },
+	{ "reloadkeys",     reloadkeys,     ARG_NONE   },
+	{ "cyclelayout",    cyclelayout,    ARG_INT    },
+	{ "setlayout",      setlayout,      ARG_LAYOUT },
+	{ "focusstack",     focusstack,     ARG_INT    },
+	{ "focusdir",       focusdir,       ARG_INT    },
+	{ "incnmaster",     incnmaster,     ARG_INT    },
+	{ "setmfact",       setmfact,       ARG_FLOAT  },
+	{ "movedir",        movedir,        ARG_INT    },
+	{ "view",           view,           ARG_UINT   },
+	{ "viewtoleft",     viewtoleft,     ARG_NONE   },
+	{ "viewtoright",    viewtoright,    ARG_NONE   },
+	{ "tag",            tag,            ARG_UINT   },
+	{ "tagview",        tagview,        ARG_UINT   },
+	{ "toggleview",     toggleview,     ARG_UINT   },
+	{ "toggletag",      toggletag,      ARG_UINT   },
+	{ "focusmon",       focusmon,       ARG_INT    },
+	{ "tagmon",         tagmon,         ARG_INT    },
+	{ "incrgaps",       incrgaps,       ARG_INT    },
+	{ "incrigaps",      incrigaps,      ARG_INT    },
+	{ "incrogaps",      incrogaps,      ARG_INT    },
+	{ "incrohgaps",     incrohgaps,     ARG_INT    },
+	{ "incrovgaps",     incrovgaps,     ARG_INT    },
+	{ "incrihgaps",     incrihgaps,     ARG_INT    },
+	{ "incrivgaps",     incrivgaps,     ARG_INT    },
+	{ "togglegaps",     togglegaps,     ARG_NONE   },
+	{ "defaultgaps",    defaultgaps,    ARG_NONE   },
+};
+
+static char *
+xstrdup(const char *s)
+{
+	char *p = malloc(strlen(s) + 1);
+	if (!p)
+		die("dwm: out of memory");
+	strcpy(p, s);
+	return p;
+}
+
+static int
+parsemods(const char *s, unsigned int *mod)
+{
+	char buf[64], *p, *saveptr;
+
+	*mod = 0;
+	if (strlen(s) >= sizeof buf)
+		return 0;
+	strcpy(buf, s);
+	for (p = strtok_r(buf, "+|", &saveptr); p; p = strtok_r(NULL, "+|", &saveptr)) {
+		if (!strcasecmp(p, "none"))
+			continue;
+		else if (!strcasecmp(p, "shift"))
+			*mod |= ShiftMask;
+		else if (!strcasecmp(p, "lock"))
+			*mod |= LockMask;
+		else if (!strcasecmp(p, "control") || !strcasecmp(p, "ctrl"))
+			*mod |= ControlMask;
+		else if (!strcasecmp(p, "mod1") || !strcasecmp(p, "alt"))
+			*mod |= Mod1Mask;
+		else if (!strcasecmp(p, "mod2"))
+			*mod |= Mod2Mask;
+		else if (!strcasecmp(p, "mod3"))
+			*mod |= Mod3Mask;
+		else if (!strcasecmp(p, "mod4") || !strcasecmp(p, "super")
+		|| !strcasecmp(p, "logo") || !strcasecmp(p, "modkey"))
+			*mod |= Mod4Mask;
+		else if (!strcasecmp(p, "mod5"))
+			*mod |= Mod5Mask;
+		else
+			return 0;
+	}
+	return 1;
+}
+
+static KeySym
+parsekeysym(const char *s)
+{
+	char buf[64];
+	KeySym ks;
+	size_t n;
+
+	if (!strncasecmp(s, "XK_", 3))
+		s += 3;
+	n = strlen(s);
+	if (!n || n >= sizeof buf)
+		return NoSymbol;
+	memcpy(buf, s, n + 1);
+	if ((ks = XStringToKeysym(buf)) != NoSymbol)
+		return ks;
+	buf[0] = toupper((unsigned char)buf[0]);
+	return XStringToKeysym(buf);
+}
+
+static int
+parsearg(const KeyFunc *kf, const char *s, Arg *arg)
+{
+	char *end;
+	unsigned long ul;
+	long l;
+	double d;
+	unsigned int i;
+
+	arg->v = NULL;
+	if (kf->argtype == ARG_NONE)
+		return 1;
+	if (!s || !*s) {
+		fprintf(stderr, "dwm: keys: missing argument for %s\n", kf->name);
+		return 0;
+	}
+	switch (kf->argtype) {
+	case ARG_INT:
+		errno = 0;
+		l = strtol(s, &end, 10);
+		if (errno || *end)
+			break;
+		arg->i = (int)l;
+		return 1;
+	case ARG_FLOAT:
+		errno = 0;
+		d = strtod(s, &end);
+		if (errno || *end)
+			break;
+		arg->f = (float)d;
+		return 1;
+	case ARG_UINT:
+		if (!strcmp(s, "all") || !strcmp(s, "~0")) {
+			arg->ui = ~0u;
+			return 1;
+		}
+		if (!strcmp(s, "prev") || !strcmp(s, "none"))
+			return 1;
+		errno = 0;
+		ul = strtoul(s, &end, 10);
+		if (errno || *end || ul > 31)
+			break;
+		arg->ui = ul ? (1u << (ul - 1)) : 0;
+		return 1;
+	case ARG_LAYOUT:
+		for (i = 0; i < LENGTH(layouts); i++)
+			if (!strcmp(s, layouts[i].symbol)) {
+				arg->v = (void *)&layouts[i];
+				return 1;
+			}
+		errno = 0;
+		l = strtol(s, &end, 10);
+		if (errno || *end || l < 0 || (unsigned long)l >= LENGTH(layouts))
+			break;
+		arg->v = (void *)&layouts[l];
+		return 1;
+	case ARG_SPAWN:
+		return 1;
+	}
+	fprintf(stderr, "dwm: keys: bad argument '%s' for %s\n", s, kf->name);
+	return 0;
+}
+
+static const char *fallback_dmenu[] = { "/bin/sh", "-c", "dmenu_run", NULL };
+static const char *fallback_term[]  = { "/bin/sh", "-c", "st", NULL };
+
+static void
+loaddefaultkeys(void)
+{
+	if (nruntimekeys < MAXRUNTIMEKEYS)
+		runtimekeys[nruntimekeys++] = (RuntimeKey){ MODKEY, XK_d, spawn, {.v = fallback_dmenu} };
+	if (nruntimekeys < MAXRUNTIMEKEYS)
+		runtimekeys[nruntimekeys++] = (RuntimeKey){ MODKEY, XK_Return, spawn, {.v = fallback_term} };
+	if (nruntimekeys < MAXRUNTIMEKEYS)
+		runtimekeys[nruntimekeys++] = (RuntimeKey){ MODKEY|ControlMask, XK_r, reloadkeys, {0} };
+	if (nruntimekeys < MAXRUNTIMEKEYS)
+		runtimekeys[nruntimekeys++] = (RuntimeKey){ MODKEY|ShiftMask, XK_q, quit, {0} };
+}
+
+void
+loadkeys(void)
+{
+	char path[512] = "", line[1024], *mods, *keyname, *funcname, *rest, *saveptr;
+	const char *home;
+	unsigned int i, mod;
+	KeySym keysym;
+	const KeyFunc *kf;
+	Arg arg;
+	FILE *f;
+	int lineno = 0;
+
+	for (i = 0; i < (unsigned int)nkeycmds; i++) {
+		free(keycmds[i].cmd);
+		free((void *)keycmds[i].argv);
+	}
+	nkeycmds = 0;
+	nruntimekeys = 0;
+
+	if (!(home = getenv("HOME"))
+	|| snprintf(path, sizeof path, "%s/Projects/suckless/scripts/keys", home) >= (int)sizeof path
+	|| !(f = fopen(path, "r"))) {
+		fprintf(stderr, "dwm: keys: cannot open %s, using defaults\n", path);
+		loaddefaultkeys();
+		return;
+	}
+
+	while (fgets(line, sizeof line, f)) {
+		lineno++;
+		if (line[0] == '#' || line[0] == '\n' || line[0] == '\r')
+			continue;
+		mods = strtok_r(line, " \t", &saveptr);
+		keyname = strtok_r(NULL, " \t", &saveptr);
+		funcname = strtok_r(NULL, " \t", &saveptr);
+		rest = saveptr;
+		if (!mods || !keyname || !funcname) {
+			fprintf(stderr, "dwm: keys: ignoring line %d of %s\n", lineno, path);
+			continue;
+		}
+		{
+			size_t n = strlen(funcname);
+			while (n > 0 && (funcname[n - 1] == '\n' || funcname[n - 1] == '\r'))
+				funcname[--n] = '\0';
+		}
+		while (rest && (*rest == ' ' || *rest == '\t'))
+			rest++;
+		if (rest) {
+			size_t n = strlen(rest);
+			while (n > 0 && (rest[n - 1] == '\n' || rest[n - 1] == '\r'))
+				rest[--n] = '\0';
+		}
+		if (!parsemods(mods, &mod) || (keysym = parsekeysym(keyname)) == NoSymbol) {
+			fprintf(stderr, "dwm: keys: ignoring line %d of %s\n", lineno, path);
+			continue;
+		}
+		for (kf = keyfuncs; kf < keyfuncs + LENGTH(keyfuncs); kf++)
+			if (!strcmp(kf->name, funcname))
+				break;
+		if (kf == keyfuncs + LENGTH(keyfuncs)) {
+			fprintf(stderr, "dwm: keys: unknown function '%s' on line %d\n", funcname, lineno);
+			continue;
+		}
+		if (!parsearg(kf, rest, &arg))
+			continue;
+		if (nruntimekeys >= MAXRUNTIMEKEYS) {
+			fprintf(stderr, "dwm: keys: too many bindings (max %d)\n", MAXRUNTIMEKEYS);
+			break;
+		}
+		if (kf->argtype == ARG_SPAWN) {
+			if (nkeycmds >= MAXRUNTIMECMDS) {
+				fprintf(stderr, "dwm: keys: too many spawn commands\n");
+				continue;
+			}
+			keycmds[nkeycmds].cmd = xstrdup(rest);
+			keycmds[nkeycmds].argv = ecalloc(4, sizeof(char *));
+			keycmds[nkeycmds].argv[0] = "/bin/sh";
+			keycmds[nkeycmds].argv[1] = "-c";
+			keycmds[nkeycmds].argv[2] = keycmds[nkeycmds].cmd;
+			arg.v = keycmds[nkeycmds].argv;
+			nkeycmds++;
+		}
+		runtimekeys[nruntimekeys++] = (RuntimeKey){ mod, keysym, kf->func, arg };
+	}
+	fclose(f);
+	if (!nruntimekeys) {
+		fprintf(stderr, "dwm: keys: no valid bindings in %s, using defaults\n", path);
+		loaddefaultkeys();
+	}
+}
+
+void
+reloadkeys(const Arg *arg)
+{
+	(void)arg;
+	loadkeys();
+	grabkeys();
+}
+
+void
+cyclelayout(const Arg *arg)
+{
+	int i = selmon->lt[selmon->sellt] - layouts;
+	i = (i + arg->i + LENGTH(layouts)) % LENGTH(layouts);
+	setlayout(&((Arg){ .v = &layouts[i] }));
+}
+
 void
 grabkeys(void)
 {
 	updatenumlockmask();
 	{
-		unsigned int i, j, k;
+		int i;
+		unsigned int j, k;
 		unsigned int modifiers[] = { 0, LockMask, numlockmask, numlockmask|LockMask };
 		int start, end, skip;
 		KeySym *syms;
@@ -1423,12 +1842,12 @@ grabkeys(void)
 		if (!syms)
 			return;
 		for (k = start; k <= end; k++)
-			for (i = 0; i < LENGTH(keys); i++)
+			for (i = 0; i < nruntimekeys; i++)
 				/* skip modifier codes, we do that ourselves */
-				if (keys[i].keysym == syms[(k - start) * skip])
+				if (runtimekeys[i].keysym == syms[(k - start) * skip])
 					for (j = 0; j < LENGTH(modifiers); j++)
 						XGrabKey(dpy, k,
-							 keys[i].mod | modifiers[j],
+							 runtimekeys[i].mod | modifiers[j],
 							 root, True,
 							 GrabModeAsync, GrabModeAsync);
 		XFree(syms);
@@ -1457,17 +1876,17 @@ isuniquegeom(XineramaScreenInfo *unique, size_t n, XineramaScreenInfo *info)
 void
 keypress(XEvent *e)
 {
-	unsigned int i;
+	int i;
 	KeySym keysym;
 	XKeyEvent *ev;
 
 	ev = &e->xkey;
 	keysym = XKeycodeToKeysym(dpy, (KeyCode)ev->keycode, 0);
-	for (i = 0; i < LENGTH(keys); i++)
-		if (keysym == keys[i].keysym
-		&& CLEANMASK(keys[i].mod) == CLEANMASK(ev->state)
-		&& keys[i].func)
-			keys[i].func(&(keys[i].arg));
+	for (i = 0; i < nruntimekeys; i++)
+		if (keysym == runtimekeys[i].keysym
+		&& CLEANMASK(runtimekeys[i].mod) == CLEANMASK(ev->state)
+		&& runtimekeys[i].func)
+			runtimekeys[i].func(&(runtimekeys[i].arg));
 }
 
 void
@@ -1488,6 +1907,41 @@ killclient(const Arg *arg)
 }
 
 void
+loadxrdb(void)
+{
+	Display *display;
+  	char *resm;
+  	XrmDatabase xrdb;
+  	char *type;
+  	XrmValue value;
+
+  	display = XOpenDisplay(NULL);
+
+  	if (!display) 
+		return;
+
+  	resm = XResourceManagerString(display);
+
+    if (!resm) {
+        XCloseDisplay(display);
+        return;
+    }
+
+    xrdb = XrmGetStringDatabase(resm);
+    if (xrdb != NULL) {
+        XRDB_LOAD_COLOR("dwm.normbordercolor", normbordercolor);
+        XRDB_LOAD_COLOR("dwm.normbgcolor", normbgcolor);
+        XRDB_LOAD_COLOR("dwm.normfgcolor", normfgcolor);
+        XRDB_LOAD_COLOR("dwm.selbordercolor", selbordercolor);
+        XRDB_LOAD_COLOR("dwm.selbgcolor", selbgcolor);
+        XRDB_LOAD_COLOR("dwm.selfgcolor", selfgcolor);
+		XrmDestroyDatabase(xrdb);
+    }
+
+  	XCloseDisplay(display);
+}
+
+void
 manage(Window w, XWindowAttributes *wa)
 {
 	Client *c, *t = NULL;
@@ -1502,7 +1956,6 @@ manage(Window w, XWindowAttributes *wa)
 	c->w = c->oldw = wa->width;
 	c->h = c->oldh = wa->height;
 	c->oldbw = wa->border_width;
-	c->cfact = 1.0;
 
 	updatetitle(c);
 	if (XGetTransientForHint(dpy, w, &trans) && (t = wintoclient(trans))) {
@@ -1511,6 +1964,8 @@ manage(Window w, XWindowAttributes *wa)
 	} else {
 		c->mon = selmon;
 		applyrules(c);
+		applyfilerules(c);
+		followtags(c);
 	}
 
 	if (c->x + WIDTH(c) > c->mon->wx + c->mon->ww)
@@ -1573,7 +2028,7 @@ maprequest(XEvent *e)
 
 	Client *i;
 	if ((i = wintosystrayicon(ev->window))) {
-		sendevent(i->win, xatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_WINDOW_ACTIVATE, 0, systray->win, XEMBED_EMBEDDED_VERSION);
+		sendevent(i->win, netatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_WINDOW_ACTIVATE, 0, systray->win, XEMBED_EMBEDDED_VERSION);
 		resizebarwin(selmon);
 		updatesystray();
 	}
@@ -1587,14 +2042,14 @@ maprequest(XEvent *e)
 void
 monocle(Monitor *m)
 {
-// 	unsigned int n = 0;
+	unsigned int n = 0;
 	Client *c;
 
-// 	for (c = m->clients; c; c = c->next)
-// 		if (ISVISIBLE(c))
-// 			n++;
-// 	if (n > 0) /* override layout symbol */
-// 		snprintf(m->ltsymbol, sizeof m->ltsymbol, "[%d]", n);
+	for (c = m->clients; c; c = c->next)
+		if (ISVISIBLE(c))
+			n++;
+	if (n > 0) /* override layout symbol */
+		snprintf(m->ltsymbol, sizeof m->ltsymbol, "[%d]", n);
 	for (c = nexttiled(m->clients); c; c = nexttiled(c->next))
 		resize(c, m->wx, m->wy, m->ww - 2 * c->bw, m->wh - 2 * c->bw, 0);
 }
@@ -1780,7 +2235,6 @@ removesystrayicon(Client *i)
 	for (ii = &systray->icons; *ii && *ii != i; ii = &(*ii)->next);
 	if (ii)
 		*ii = i->next;
-	refresh_systray_icons = 1;
 	free(i);
 }
 
@@ -1793,11 +2247,10 @@ resize(Client *c, int x, int y, int w, int h, int interact)
 
 void
 resizebarwin(Monitor *m) {
-	unsigned int w = m->ww;
+	unsigned int w = m->ww - 2 * sp;
 	if (showsystray && m == systraytomon(m) && !systrayonleft)
 		w -= getsystraywidth();
-// 	XMoveResizeWindow(dpy, m->barwin, m->wx, m->by, w, bh);
-	XMoveResizeWindow(dpy, m->barwin, m->wx + sp, m->by + vp, w - 2 * sp, bh);
+	XMoveResizeWindow(dpy, m->barwin, m->wx + sp, m->by + vp, w, bh);
 }
 
 void
@@ -1922,31 +2375,30 @@ run(void)
 }
 
 void
-tagtoleft(const Arg *arg) {
-	if(__builtin_popcount(selmon->tagset[selmon->seltags] & TAGMASK) == 1
-	&& selmon->tagset[selmon->seltags] > 1) {
-        if (selmon->sel) {
-            selmon->sel->tags >>= 1; // add
-        }
-		selmon->seltags ^= 1; /* toggle sel tagset */
-		selmon->tagset[selmon->seltags] = selmon->tagset[selmon->seltags ^ 1] >> 1;
-		focus(NULL);
-		arrange(selmon);
-	}
-}
+runautostart(void)
+{
+	char *cmd, *home, *path;
 
-void
-tagtoright(const Arg *arg) {
-	if(__builtin_popcount(selmon->tagset[selmon->seltags] & TAGMASK) == 1
-	&& selmon->tagset[selmon->seltags] & (TAGMASK >> 1)) {
-        if (selmon->sel) {
-            selmon->sel->tags <<= 1; //add
-        }
-		selmon->seltags ^= 1; /* toggle sel tagset */
-		selmon->tagset[selmon->seltags] = selmon->tagset[selmon->seltags ^ 1] << 1;
-		focus(NULL);
-		arrange(selmon);
+	if ((home = getenv("HOME")) == NULL)
+		return;
+
+	/* blocking script first */
+	path = ecalloc(1, strlen(home) + strlen(scriptdir) + strlen(autostartblocksh) + 3);
+	sprintf(path, "%s%s/%s", home, scriptdir, autostartblocksh);
+	if (access(path, X_OK) == 0)
+		system(path);
+	free(path);
+
+	/* then the non-blocking script */
+	path = ecalloc(1, strlen(home) + strlen(scriptdir) + strlen(autostartsh) + 3);
+	sprintf(path, "%s%s/%s", home, scriptdir, autostartsh);
+	if (access(path, X_OK) == 0) {
+		cmd = ecalloc(1, strlen(path) + 3);
+		sprintf(cmd, "%s &", path);
+		system(cmd);
+		free(cmd);
 	}
+	free(path);
 }
 
 void
@@ -1973,25 +2425,6 @@ scan(void)
 		}
 		if (wins)
 			XFree(wins);
-	}
-}
-
-// autostart
-void
-runautostart(void)
-{
-	if (fork() == 0) {
-		struct sigaction sa;
-		if (dpy)
-			close(ConnectionNumber(dpy));
-		setsid();
-		sigemptyset(&sa.sa_mask);
-		sa.sa_flags = 0;
-		sa.sa_handler = SIG_DFL;
-		sigaction(SIGCHLD, &sa, NULL);
-		execl("/bin/sh", "sh", "-c",
-		      "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/autostart.sh\"", NULL);
-		exit(EXIT_SUCCESS);
 	}
 }
 
@@ -2097,35 +2530,122 @@ setfullscreen(Client *c, int fullscreen)
 }
 
 void
+setgaps(int oh, int ov, int ih, int iv)
+{
+	if (oh < 0) oh = 0;
+	if (ov < 0) ov = 0;
+	if (ih < 0) ih = 0;
+	if (iv < 0) iv = 0;
+
+	selmon->gappoh = oh;
+	selmon->gappov = ov;
+	selmon->gappih = ih;
+	selmon->gappiv = iv;
+	arrange(selmon);
+}
+
+void
+togglegaps(const Arg *arg)
+{
+	enablegaps = !enablegaps;
+	arrange(selmon);
+}
+
+void
+defaultgaps(const Arg *arg)
+{
+	setgaps(gappoh, gappov, gappih, gappiv);
+}
+
+void
+incrgaps(const Arg *arg)
+{
+	setgaps(
+		selmon->gappoh + arg->i,
+		selmon->gappov + arg->i,
+		selmon->gappih + arg->i,
+		selmon->gappiv + arg->i
+	);
+}
+
+void
+incrigaps(const Arg *arg)
+{
+	setgaps(
+		selmon->gappoh,
+		selmon->gappov,
+		selmon->gappih + arg->i,
+		selmon->gappiv + arg->i
+	);
+}
+
+void
+incrogaps(const Arg *arg)
+{
+	setgaps(
+		selmon->gappoh + arg->i,
+		selmon->gappov + arg->i,
+		selmon->gappih,
+		selmon->gappiv
+	);
+}
+
+void
+incrohgaps(const Arg *arg)
+{
+	setgaps(
+		selmon->gappoh + arg->i,
+		selmon->gappov,
+		selmon->gappih,
+		selmon->gappiv
+	);
+}
+
+void
+incrovgaps(const Arg *arg)
+{
+	setgaps(
+		selmon->gappoh,
+		selmon->gappov + arg->i,
+		selmon->gappih,
+		selmon->gappiv
+	);
+}
+
+void
+incrihgaps(const Arg *arg)
+{
+	setgaps(
+		selmon->gappoh,
+		selmon->gappov,
+		selmon->gappih + arg->i,
+		selmon->gappiv
+	);
+}
+
+void
+incrivgaps(const Arg *arg)
+{
+	setgaps(
+		selmon->gappoh,
+		selmon->gappov,
+		selmon->gappih,
+		selmon->gappiv + arg->i
+	);
+}
+
+void
 setlayout(const Arg *arg)
 {
 	if (!arg || !arg->v || arg->v != selmon->lt[selmon->sellt])
 		selmon->sellt ^= 1;
 	if (arg && arg->v)
 		selmon->lt[selmon->sellt] = (Layout *)arg->v;
-	strncpy(selmon->ltsymbol, selmon->lt[selmon->sellt]->symbol, sizeof selmon->ltsymbol);
+	snprintf(selmon->ltsymbol, sizeof(selmon->ltsymbol), "%s", selmon->lt[selmon->sellt]->symbol);
 	if (selmon->sel)
 		arrange(selmon);
 	else
 		drawbar(selmon);
-}
-
-void
-setcfact(const Arg *arg) {
-	float f;
-	Client *c;
-
-	c = selmon->sel;
-
-	if(!arg || !c || !selmon->lt[selmon->sellt]->arrange)
-		return;
-	f = arg->f + c->cfact;
-	if(arg->f == 0.0)
-		f = 1.0;
-	else if(f < 0.25 || f > 4.0)
-		return;
-	c->cfact = f;
-	arrange(selmon);
 }
 
 /* arg > 1.0 will set mfact absolutely */
@@ -2165,7 +2685,8 @@ setup(void)
 	sw = DisplayWidth(dpy, screen);
 	sh = DisplayHeight(dpy, screen);
 	root = RootWindow(dpy, screen);
-	drw = drw_create(dpy, screen, root, sw, sh);
+	xinitvisual();
+	drw = drw_create(dpy, screen, root, sw, sh, visual, depth, cmap);
 	if (!drw_fontset_create(drw, fonts, LENGTH(fonts)))
 		die("no fonts could be loaded.");
 	lrpad = drw->fonts->h;
@@ -2201,9 +2722,11 @@ setup(void)
 	cursor[CurResize] = drw_cur_create(drw, XC_sizing);
 	cursor[CurMove] = drw_cur_create(drw, XC_fleur);
 	/* init appearance */
-	scheme = ecalloc(LENGTH(colors), sizeof(Clr *));
+	scheme = ecalloc(LENGTH(colors) + 1, sizeof(Clr *));
+	unsigned int alphas[] = {borderalpha, baralpha, OPAQUE};
+	scheme[LENGTH(colors)] = drw_scm_create(drw, colors[0], alphas, 3);
 	for (i = 0; i < LENGTH(colors); i++)
-		scheme[i] = drw_scm_create(drw, colors[i], 3);
+		scheme[i] = drw_scm_create(drw, colors[i], alphas, 3);
 	/* init system tray */
 	updatesystray();
 	/* init bars */
@@ -2253,7 +2776,7 @@ showhide(Client *c)
 		return;
 	if (ISVISIBLE(c)) {
 		/* show clients top down */
-		XMoveWindow(dpy, c->win, c->x, c->y);
+		XMoveResizeWindow(dpy, c->win, c->x, c->y, c->w, c->h);
 		if ((!c->mon->lt[c->mon->sellt]->arrange || c->isfloating) && !c->isfullscreen)
 			resize(c, c->x, c->y, c->w, c->h, 0);
 		showhide(c->snext);
@@ -2274,7 +2797,6 @@ sigstatusbar(const Arg *arg)
 	sv.sival_int = arg->i;
 	if ((statuspid = getstatusbarpid()) <= 0)
 		return;
-
 	sigqueue(statuspid, SIGRTMIN + statussig, sv);
 }
 
@@ -2325,6 +2847,153 @@ tagmon(const Arg *arg)
 }
 
 void
+tagview(const Arg *arg)
+{
+	tag(arg);
+	view(arg);
+}
+
+void
+tile(Monitor *m)
+{
+	unsigned int i, n, h, r, oe = enablegaps, ie = enablegaps, mw, my, ty;
+	Client *c;
+
+	for (n = 0, c = nexttiled(m->clients); c; c = nexttiled(c->next), n++);
+	if (n == 0)
+		return;
+
+	if (smartgaps == n) {
+		oe = 0; // outer gaps disabled
+	}
+
+	if (n > m->nmaster)
+		mw = m->nmaster ? (m->ww + m->gappiv*ie) * m->mfact : 0;
+	else
+		mw = m->ww - 2*m->gappov*oe + m->gappiv*ie;
+	for (i = 0, my = ty = m->gappoh*oe, c = nexttiled(m->clients); c; c = nexttiled(c->next), i++)
+		if (i < m->nmaster) {
+			r = MIN(n, m->nmaster) - i;
+			h = (m->wh - my - m->gappoh*oe - m->gappih*ie * (r - 1)) / r;
+			resize(c, m->wx + m->gappov*oe, m->wy + my, mw - (2*c->bw) - m->gappiv*ie, h - (2*c->bw), 0);
+			if (my + HEIGHT(c) + m->gappih*ie < m->wh)
+			my += HEIGHT(c) + m->gappih*ie;
+		} else {
+			r = n - i;
+			h = (m->wh - ty - m->gappoh*oe - m->gappih*ie * (r - 1)) / r;
+			resize(c, m->wx + mw + m->gappov*oe, m->wy + ty, m->ww - mw - (2*c->bw) - 2*m->gappov*oe, h - (2*c->bw), 0);
+			if (ty + HEIGHT(c) + m->gappih*ie < m->wh)
+				ty += HEIGHT(c) + m->gappih*ie;
+		}
+}
+
+static void
+getgaps(Monitor *m, int *oh, int *ov, int *ih, int *iv, unsigned int *nc)
+{
+	unsigned int n, oe = enablegaps, ie = enablegaps;
+	Client *c;
+
+	for (n = 0, c = nexttiled(m->clients); c; c = nexttiled(c->next), n++);
+	if (smartgaps == n)
+		oe = 0;
+
+	*oh = m->gappoh * oe;
+	*ov = m->gappov * oe;
+	*ih = m->gappih * ie;
+	*iv = m->gappiv * ie;
+	*nc = n;
+}
+
+void
+fibonacci(Monitor *m, int s)
+{
+	unsigned int i, n;
+	int nx, ny, nw, nh, nv, hrest = 0, wrest = 0, r = 1;
+	int oh, ov, ih, iv;
+	Client *c;
+
+	getgaps(m, &oh, &ov, &ih, &iv, &n);
+	if (n == 0)
+		return;
+
+	nx = m->wx + ov;
+	ny = m->wy + oh;
+	nw = m->ww - 2 * ov;
+	nh = m->wh - 2 * oh;
+
+	for (i = 0, c = nexttiled(m->clients); c; c = nexttiled(c->next)) {
+		if (r) {
+			if ((i % 2 && (nh - ih) / 2 <= (bh + 2 * c->bw))
+			|| (!(i % 2) && (nw - iv) / 2 <= (bh + 2 * c->bw)))
+				r = 0;
+			if (r && i < n - 1) {
+				if (i % 2) {
+					nv = (nh - ih) / 2;
+					hrest = nh - 2 * nv - ih;
+					nh = nv;
+				} else {
+					nv = (nw - iv) / 2;
+					wrest = nw - 2 * nv - iv;
+					nw = nv;
+				}
+				if ((i % 4) == 2 && !s)
+					nx += nw + iv;
+				else if ((i % 4) == 3 && !s)
+					ny += nh + ih;
+			}
+			if ((i % 4) == 0) {
+				if (s) {
+					ny += nh + ih;
+					nh += hrest;
+				} else {
+					nh -= hrest;
+					ny -= nh + ih;
+				}
+			} else if ((i % 4) == 1) {
+				nx += nw + iv;
+				nw += wrest;
+			} else if ((i % 4) == 2) {
+				ny += nh + ih;
+				nh += hrest;
+				if (i < n - 1)
+					nw += wrest;
+			} else if ((i % 4) == 3) {
+				if (s) {
+					nx += nw + iv;
+					nw -= wrest;
+				} else {
+					nw -= wrest;
+					nx -= nw + iv;
+					nh += hrest;
+				}
+			}
+			if (i == 0) {
+				if (n != 1) {
+					nw = (m->ww - iv - 2 * ov) - (m->ww - iv - 2 * ov) * (1 - m->mfact);
+					wrest = 0;
+				}
+				ny = m->wy + oh;
+			} else if (i == 1)
+				nw = m->ww - nw - iv - 2 * ov;
+			i++;
+		}
+		resize(c, nx, ny, nw - (2 * c->bw), nh - (2 * c->bw), 0);
+	}
+}
+
+void
+dwindle(Monitor *m)
+{
+	fibonacci(m, 1);
+}
+
+void
+spiral(Monitor *m)
+{
+	fibonacci(m, 0);
+}
+
+void
 togglebar(const Arg *arg)
 {
 	selmon->showbar = !selmon->showbar;
@@ -2332,13 +3001,7 @@ togglebar(const Arg *arg)
 	resizebarwin(selmon);
 	if (showsystray) {
 		XWindowChanges wc;
-		if (!selmon->showbar)
-			wc.y = -bh;
-		else if (selmon->showbar) {
-			wc.y = 0;
-			if (!selmon->topbar)
-				wc.y = selmon->mh - bh;
-		}
+		wc.y = selmon->showbar ? selmon->by + vp : -bh - vp;
 		XConfigureWindow(dpy, systray->win, CWY, &wc);
 	}
 	arrange(selmon);
@@ -2356,6 +3019,13 @@ togglefloating(const Arg *arg)
 		resize(selmon->sel, selmon->sel->x, selmon->sel->y,
 			selmon->sel->w, selmon->sel->h, 0);
 	arrange(selmon);
+}
+
+void
+togglefullscr(const Arg *arg)
+{
+	if (selmon->sel)
+		setfullscreen(selmon->sel, !selmon->sel->isfullscreen);
 }
 
 void
@@ -2451,22 +3121,23 @@ updatebars(void)
 	Monitor *m;
 	XSetWindowAttributes wa = {
 		.override_redirect = True,
-		.background_pixmap = ParentRelative,
+		.background_pixel = 0,
+		.border_pixel = 0,
+		.colormap = cmap,
 		.event_mask = ButtonPressMask|ExposureMask
 	};
 	XClassHint ch = {"dwm", "dwm"};
 	for (m = mons; m; m = m->next) {
 		if (m->barwin)
 			continue;
-		w = m->ww;
-		if (showsystray && m == systraytomon(m))
+		w = m->ww - 2 * sp;
+		if (showsystray && m == systraytomon(m) && !systrayonleft)
 			w -= getsystraywidth();
-// 		m->barwin = XCreateWindow(dpy, root, m->wx, m->by, w, bh, 0, DefaultDepth(dpy, screen),
-		m->barwin = XCreateWindow(dpy, root, m->wx + sp, m->by + vp, w - 2 * sp, bh, 0, DefaultDepth(dpy, screen),
-				CopyFromParent, DefaultVisual(dpy, screen),
-				CWOverrideRedirect|CWBackPixmap|CWEventMask, &wa);
+		m->barwin = XCreateWindow(dpy, root, m->wx + sp, m->by + vp, w, bh, 0, depth,
+				InputOutput, visual,
+				CWOverrideRedirect|CWBackPixel|CWBorderPixel|CWColormap|CWEventMask, &wa);
 		XDefineCursor(dpy, m->barwin, cursor[CurNormal]->cursor);
-		if (showsystray && m == systraytomon(m))
+		if (showsystray && systray && m == systraytomon(m))
 			XMapRaised(dpy, systray->win);
 		XMapRaised(dpy, m->barwin);
 		XSetClassHint(dpy, m->barwin, &ch);
@@ -2703,12 +3374,17 @@ updatesystrayiconstate(Client *i, XPropertyEvent *ev)
 void
 updatesystray(void)
 {
-	XSetWindowAttributes wa;
+	XSetWindowAttributes wa = {
+		.override_redirect = True,
+		.background_pixel = 0,
+		.border_pixel = 0,
+		.colormap = cmap,
+		.event_mask = ButtonPressMask|ExposureMask
+	};
 	XWindowChanges wc;
 	Client *i;
 	Monitor *m = systraytomon(NULL);
-// 	unsigned int x = m->mx + m->mw;
-	unsigned int x = m->mx + m->mw - sp;
+	unsigned int x = m->wx + m->ww - sp;
 	unsigned int sw = statuswidth(stext) + systrayspacing;
 	unsigned int w = 1;
 
@@ -2720,10 +3396,9 @@ updatesystray(void)
 		/* init systray */
 		if (!(systray = (Systray *)calloc(1, sizeof(Systray))))
 			die("fatal: could not malloc() %u bytes\n", sizeof(Systray));
-// 		systray->win = XCreateSimpleWindow(dpy, root, x, m->by, w, bh, 0, 0, scheme[SchemeSel][ColBg].pixel);
-		systray->win = XCreateSimpleWindow(dpy, root, x, m->by + vp, w, bh, 0, 0, scheme[SchemeSel][ColBg].pixel);
-		wa.event_mask        = ButtonPressMask | ExposureMask;
-		wa.override_redirect = True;
+		systray->win = XCreateWindow(dpy, root, x, m->by + vp, w, bh, 0, depth,
+				InputOutput, visual,
+				CWOverrideRedirect|CWBackPixel|CWBorderPixel|CWColormap|CWEventMask, &wa);
 		wa.background_pixel  = scheme[SchemeNorm][ColBg].pixel;
 		XSelectInput(dpy, systray->win, SubstructureNotifyMask);
 		XChangeProperty(dpy, systray->win, netatom[NetSystemTrayOrientation], XA_CARDINAL, 32,
@@ -2750,21 +3425,22 @@ updatesystray(void)
 		w += systrayspacing;
 		i->x = w;
 		XMoveResizeWindow(dpy, i->win, i->x, 0, i->w, i->h);
-		if (refresh_systray_icons)
-			XClearArea(dpy, i->win, 0, 0, 0, 0, True);
 		w += i->w;
 		if (i->mon != m)
 			i->mon = m;
 	}
-	refresh_systray_icons = 0;
 	w = w ? w + systrayspacing : 1;
 	x -= w;
-// 	XMoveResizeWindow(dpy, systray->win, x, m->by, w, bh);
-// 	wc.x = x; wc.y = m->by; wc.width = w; wc.height = bh;
 	XMoveResizeWindow(dpy, systray->win, x, m->by + vp, w, bh);
 	wc.x = x; wc.y = m->by + vp; wc.width = w; wc.height = bh;
-	wc.stack_mode = Above; wc.sibling = m->barwin;
-	XConfigureWindow(dpy, systray->win, CWX|CWY|CWWidth|CWHeight|CWSibling|CWStackMode, &wc);
+	wc.stack_mode = Above;
+	if (m->barwin) {
+		wc.sibling = m->barwin;
+		XConfigureWindow(dpy, systray->win, CWX|CWY|CWWidth|CWHeight|CWSibling|CWStackMode, &wc);
+	} else {
+		XConfigureWindow(dpy, systray->win, CWX|CWY|CWWidth|CWHeight|CWStackMode, &wc);
+	}
+
 	XMapWindow(dpy, systray->win);
 	XMapSubwindows(dpy, systray->win);
 	/* redraw background */
@@ -2826,61 +3502,65 @@ view(const Arg *arg)
 }
 
 void
-viewtoleft(const Arg *arg) {
-    if (__builtin_popcount(selmon->tagset[selmon->seltags] & TAGMASK) != 1)
-        return;
+viewtoleft(const Arg *arg)
+{
+	unsigned int target;
+	Client *c;
+	int found;
 
-    unsigned int target = selmon->tagset[selmon->seltags];
-    if (target <= 1) return; // Sudah di tag paling kiri
-
-    // Cari tag di kiri yang ada window-nya
-    do {
-        target >>= 1;
-        int found = 0;
-        Client *c;
-        for (c = selmon->clients; c; c = c->next) {
-            if (c->tags & target) {
-                found = 1;
-                break;
-            }
-        }
-        if (found) {
-            selmon->seltags ^= 1;
-            selmon->tagset[selmon->seltags] = target;
-            focus(NULL);
-            arrange(selmon);
-            break;
-        }
-    } while (target > 1);
+	(void)arg;
+	if (__builtin_popcount(selmon->tagset[selmon->seltags] & TAGMASK) != 1)
+		return;
+	target = selmon->tagset[selmon->seltags];
+	if (target <= 1)
+		return;
+	do {
+		target >>= 1;
+		found = 0;
+		for (c = selmon->clients; c; c = c->next)
+			if (c->tags & target) {
+				found = 1;
+				break;
+			}
+		if (found) {
+			selmon->seltags ^= 1;
+			selmon->tagset[selmon->seltags] = target;
+			focus(NULL);
+			arrange(selmon);
+			break;
+		}
+	} while (target > 1);
 }
 
 void
-viewtoright(const Arg *arg) {
-    if (__builtin_popcount(selmon->tagset[selmon->seltags] & TAGMASK) != 1)
-        return;
+viewtoright(const Arg *arg)
+{
+	unsigned int target;
+	Client *c;
+	int found;
 
-    unsigned int target = selmon->tagset[selmon->seltags];
-    if (target >= (TAGMASK >> 1) + 1) return; // Sudah di tag paling kanan
-
-    // Cari tag di kanan yang ada window-nya
-    do {
-        target <<= 1;
-        int found = 0;
-        Client *c;
-        for (c = selmon->clients; c; c = c->next) {
-            if (c->tags & target) {
-                found = 1;
-                break;
-            }
-        }
-        if (found) {
-            selmon->seltags ^= 1;
-            selmon->tagset[selmon->seltags] = target;
-            focus(NULL);
-            arrange(selmon);
-            break;
-        }
-    } while (target < (TAGMASK >> 1) + 1);
+	(void)arg;
+	if (__builtin_popcount(selmon->tagset[selmon->seltags] & TAGMASK) != 1)
+		return;
+	target = selmon->tagset[selmon->seltags];
+	if (target >= (TAGMASK >> 1) + 1)
+		return;
+	do {
+		target <<= 1;
+		found = 0;
+		for (c = selmon->clients; c; c = c->next)
+			if (c->tags & target) {
+				found = 1;
+				break;
+			}
+		if (found) {
+			selmon->seltags ^= 1;
+			selmon->tagset[selmon->seltags] = target;
+			focus(NULL);
+			arrange(selmon);
+			break;
+		}
+	} while (target < (TAGMASK >> 1) + 1);
 }
 
 Client *
@@ -2959,6 +3639,21 @@ xerrorstart(Display *dpy, XErrorEvent *ee)
 	return -1;
 }
 
+void
+xrdb(const Arg *arg)
+{
+	loadxrdb();
+  	int i;
+  	unsigned int alphas[] = {borderalpha, baralpha, OPAQUE};
+  	for (i = 0; i < LENGTH(colors) + 1; i++) {
+		drw_scm_free(drw, scheme[i], 3);
+    	scheme[i] = drw_scm_create(drw, colors[i < LENGTH(colors) ? i : 0], alphas, 3);
+  	}
+  	drawbar(selmon);
+  	focus(NULL);
+  	arrange(NULL);
+}
+
 Monitor *
 systraytomon(Monitor *m) {
 	Monitor *t;
@@ -2973,6 +3668,43 @@ systraytomon(Monitor *m) {
 	if(systraypinningfailfirst && n < systraypinning)
 		return mons;
 	return t;
+}
+
+void
+xinitvisual(void)
+{
+	XVisualInfo *infos;
+	XRenderPictFormat *fmt;
+	int nitems;
+	int i;
+
+	XVisualInfo tpl = {
+		.screen = screen,
+		.depth = 32,
+		.class = TrueColor
+	};
+	long masks = VisualScreenMask | VisualDepthMask | VisualClassMask;
+
+	infos = XGetVisualInfo(dpy, masks, &tpl, &nitems);
+	visual = NULL;
+	for(i = 0; i < nitems; i++) {
+		fmt = XRenderFindVisualFormat(dpy, infos[i].visual);
+		if (fmt->type == PictTypeDirect && fmt->direct.alphaMask) {
+			visual = infos[i].visual;
+			depth = infos[i].depth;
+			cmap = XCreateColormap(dpy, root, visual, AllocNone);
+			useargb = 1;
+			break;
+		}
+	}
+
+	XFree(infos);
+
+	if (!visual) {
+		visual = DefaultVisual(dpy, screen);
+		depth = DefaultDepth(dpy, screen);
+		cmap = DefaultColormap(dpy, screen);
+	}
 }
 
 void
@@ -2999,13 +3731,16 @@ main(int argc, char *argv[])
 	if (!(dpy = XOpenDisplay(NULL)))
 		die("dwm: cannot open display");
 	checkotherwm();
+	XrmInitialize();
+	loadxrdb();
+	loadkeys();
 	setup();
 #ifdef __OpenBSD__
 	if (pledge("stdio rpath proc exec", NULL) == -1)
 		die("pledge");
 #endif /* __OpenBSD__ */
 	scan();
-	runautostart();    /*autostart*/
+	runautostart();
 	run();
 	cleanup();
 	XCloseDisplay(dpy);

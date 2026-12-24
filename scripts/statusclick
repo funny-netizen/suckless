@@ -1,0 +1,14 @@
+# slstatus statuscmd click actions (read at click time; edit without recompiling).
+# Location: ~/Projects/suckless/scripts/statusclick
+# Format:   section|button|shell command
+#   section : 1..7 matching \001..\007 markers in slstatus/config.h
+#   button  : 1=left, 2=middle, 3=right (sent by dwm statuscmd via si_value)
+# This file is authoritative: omit a line to disable that click. If absent,
+# clicks are ignored. Commands run in a background subshell via /bin/sh -c.
+1|1|"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/pavucontrol-click.sh"
+2|1|"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/network-click.sh"
+3|1|"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/monitor-click.sh" htop
+4|1|"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/monitor-click.sh" htop
+5|1|"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/monitor-click.sh" nvtop
+6|1|"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/monitor-click.sh" nvtop
+7|1|"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/calendar-click.sh"

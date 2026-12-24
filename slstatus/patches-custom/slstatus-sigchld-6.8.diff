@@ -1,0 +1,13 @@
+--- a/slstatus.c
++++ b/slstatus.c
+@@ -161,6 +161,10 @@
+ 	if (argc)
+ 		usage();
+ 
++	/* dwm ignores SIGCHLD and slstatus inherits that across exec; reset it
++	 * so popen()/pclose() (run_command) and system() can reap children. */
++	signal(SIGCHLD, SIG_DFL);
++
+ 	memset(&act, 0, sizeof(act));
+ 	act.sa_handler = terminate;
+ 	sigaction(SIGINT,  &act, NULL);

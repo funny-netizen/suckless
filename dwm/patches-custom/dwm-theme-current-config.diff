@@ -1,0 +1,76 @@
+--- a/dwm/config.h
++++ b/dwm/config.h
+@@ -1,5 +1,7 @@
+ /* See LICENSE file for copyright and license details. */
+ 
++#include "../themes/current.h"
++
+ /* appearance */
+ static const unsigned int borderpx  = 0;        /* border pixel of windows */
+ static const unsigned int snap      = 32;       /* snap pixel */
+@@ -26,12 +28,12 @@
+ static const char dmenufont[]       = "monospace:size=10";
+ static unsigned int baralpha        = 0xd0;
+ static unsigned int borderalpha     = OPAQUE;
+-static char normbgcolor[]           = "#222222";
+-static char normbordercolor[]       = "#444444";
+-static char normfgcolor[]           = "#bbbbbb";
+-static char selfgcolor[]            = "#eeeeee";
+-static char selbordercolor[]        = "#005577";
+-static char selbgcolor[]            = "#005577";
++static char normbgcolor[]           = C_BG;
++static char normbordercolor[]       = C_BORDER;
++static char normfgcolor[]           = C_FG_DIM;
++static char selfgcolor[]            = C_BLUE;
++static char selbordercolor[]        = C_BLUE;
++static char selbgcolor[]            = C_BORDER;
+ static char *colors[][3] = {
+        /*               fg           bg           border   */
+        [SchemeNorm] = { normfgcolor, normbgcolor, normbordercolor },
+@@ -78,7 +80,7 @@
+ 
+ /* commands */
+ static char dmenumon[8]; /* component of dmenucmd, manipulated in spawn() */
+-static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", normbgcolor, "-nf", normfgcolor, "-sb", selbordercolor, "-sf", selfgcolor, NULL };
++static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", normbgcolor, "-nf", normfgcolor, "-sb", selbgcolor, "-sf", selfgcolor, NULL };
+ 
+ /* Keybindings are loaded at runtime from ~/Projects/suckless/scripts/keys.
+  * Edit that file and press Mod4+Ctrl+r (or restart dwm) to apply changes
+--- a/dwm/config.def.h
++++ b/dwm/config.def.h
+@@ -1,5 +1,7 @@
+ /* See LICENSE file for copyright and license details. */
+ 
++#include "../themes/current.h"
++
+ /* appearance */
+ static const unsigned int borderpx  = 0;        /* border pixel of windows */
+ static const unsigned int snap      = 32;       /* snap pixel */
+@@ -21,12 +23,12 @@
+ static const char dmenufont[]       = "monospace:size=10";
+ static unsigned int baralpha        = 0xd0;
+ static unsigned int borderalpha     = OPAQUE;
+-static char normbgcolor[]           = "#222222";
+-static char normbordercolor[]       = "#444444";
+-static char normfgcolor[]           = "#bbbbbb";
+-static char selfgcolor[]            = "#eeeeee";
+-static char selbordercolor[]        = "#005577";
+-static char selbgcolor[]            = "#005577";
++static char normbgcolor[]           = C_BG;
++static char normbordercolor[]       = C_BORDER;
++static char normfgcolor[]           = C_FG_DIM;
++static char selfgcolor[]            = C_BLUE;
++static char selbordercolor[]        = C_BLUE;
++static char selbgcolor[]            = C_BORDER;
+ static char *colors[][3] = {
+        /*               fg           bg           border   */
+        [SchemeNorm] = { normfgcolor, normbgcolor, normbordercolor },
+@@ -72,7 +74,7 @@
+ 
+ /* commands */
+ static char dmenumon[8]; /* component of dmenucmd, manipulated in spawn() */
+-static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", normbgcolor, "-nf", normfgcolor, "-sb", selbordercolor, "-sf", selfgcolor, NULL };
++static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", normbgcolor, "-nf", normfgcolor, "-sb", selbgcolor, "-sf", selfgcolor, NULL };
+ 
+ /* Keybindings are loaded at runtime from ~/Projects/suckless/scripts/keys.
+  * Edit that file and press Mod4+Ctrl+r (or restart dwm) to apply changes

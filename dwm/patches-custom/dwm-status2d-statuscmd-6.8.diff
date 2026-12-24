@@ -1,0 +1,320 @@
+--- a/config.def.h
++++ b/config.def.h
+@@ -61,10 +61,11 @@
+ /* helper for spawning shell commands in the pre dwm-5.0 fashion */
+ #define SHCMD(cmd) { .v = (const char*[]){ "/bin/sh", "-c", cmd, NULL } }
+ 
++#define STATUSBAR "slstatus"
++
+ /* commands */
+ static char dmenumon[8]; /* component of dmenucmd, manipulated in spawn() */
+ static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", normbgcolor, "-nf", normfgcolor, "-sb", selbordercolor, "-sf", selfgcolor, NULL };
+-static const char *termcmd[]  = { "st", NULL };
+ 
+ /* Keybindings are loaded at runtime from ~/Projects/suckless/scripts/keys.
+  * Edit that file and press Mod4+Ctrl+r (or restart dwm) to apply changes
+@@ -77,7 +78,11 @@
+ 	{ ClkLtSymbol,          0,              Button1,        setlayout,      {0} },
+ 	{ ClkLtSymbol,          0,              Button3,        setlayout,      {.v = &layouts[2]} },
+ 	{ ClkWinTitle,          0,              Button2,        zoom,           {0} },
+-	{ ClkStatusText,        0,              Button2,        spawn,          {.v = termcmd } },
++	{ ClkStatusText,        0,              Button1,        sigstatusbar,   {.i = 1} },
++	{ ClkStatusText,        0,              Button2,        sigstatusbar,   {.i = 2} },
++	{ ClkStatusText,        0,              Button3,        sigstatusbar,   {.i = 3} },
++	{ ClkStatusText,        0,              Button4,        sigstatusbar,   {.i = 4} },
++	{ ClkStatusText,        0,              Button5,        sigstatusbar,   {.i = 5} },
+ 	{ ClkClientWin,         MODKEY,         Button1,        movemouse,      {0} },
+ 	{ ClkClientWin,         MODKEY,         Button2,        togglefloating, {0} },
+ 	{ ClkClientWin,         MODKEY,         Button3,        resizemouse,    {0} },
+--- a/dwm.c
++++ b/dwm.c
+@@ -188,6 +188,7 @@
+ static Monitor *dirtomon(int dir);
+ static void drawbar(Monitor *m);
+ static void drawbars(void);
++static void drawstatus(int x, int w, const char *text);
+ static void enternotify(XEvent *e);
+ static void expose(XEvent *e);
+ static void focus(Client *c);
+@@ -198,6 +199,7 @@
+ static void focusmon(const Arg *arg);
+ static void focusstack(const Arg *arg);
+ static void getgaps(Monitor *m, int *oh, int *ov, int *ih, int *iv, unsigned int *nc);
++static pid_t getstatusbarpid(void);
+ static Atom getatomprop(Client *c, Atom prop);
+ static int getrootptr(int *x, int *y);
+ static long getstate(Window w);
+@@ -249,6 +251,9 @@
+ static void setup(void);
+ static void seturgent(Client *c, int urg);
+ static void showhide(Client *c);
++static void sigstatusbar(const Arg *arg);
++static int statuscodesize(const char *text);
++static unsigned int statuswidth(const char *text);
+ static void spawn(const Arg *arg);
+ static void tag(const Arg *arg);
+ static void tagmon(const Arg *arg);
+@@ -285,7 +290,9 @@
+ static const char autostartsh[] = "autostart.sh";
+ static const char broken[] = "broken";
+ static const char scriptdir[] = "/Projects/suckless/scripts";
+-static char stext[256];
++static char stext[1024];
++static int statussig;
++static pid_t statuspid = -1;
+ static int screen;
+ static int sw, sh;           /* X display screen geometry width, height */
+ static int bh;               /* bar height */
+@@ -575,8 +582,39 @@
+ 			arg.ui = 1 << i;
+ 		} else if (ev->x < x + TEXTW(selmon->ltsymbol))
+ 			click = ClkLtSymbol;
+-		else if (ev->x > selmon->ww - (int)TEXTW(stext) + lrpad - 2)
++		else if (ev->x > selmon->ww - 2 * sp - (int)statuswidth(stext) - 4) {
++			char buf[1024];
++			const char *p;
++			int sig = 0, sx, codesz;
++			unsigned int segw;
++			size_t len;
++
+ 			click = ClkStatusText;
++			statussig = 0;
++			sx = selmon->ww - 2 * sp - (int)statuswidth(stext) - 4;
++			for (p = stext; *p; ) {
++				if ((unsigned char)*p < ' ') {
++					int s = (unsigned char)*p++;
++					sig = (sig == s) ? 0 : s;
++					continue;
++				}
++				if ((codesz = statuscodesize(p))) {
++					p += codesz;
++					continue;
++				}
++				len = 0;
++				while (*p && (unsigned char)*p >= ' '
++				&& !statuscodesize(p) && len < sizeof(buf) - 1)
++					buf[len++] = *p++;
++				buf[len] = '\0';
++				segw = drw_fontset_getwidth(drw, buf);
++				if (ev->x < sx + (int)segw) {
++					statussig = sig;
++					break;
++				}
++				sx += segw;
++			}
++		}
+ 		else
+ 			click = ClkWinTitle;
+ 	} else if ((c = wintoclient(ev->window))) {
+@@ -620,7 +658,7 @@
+ 		cleanupmon(mons);
+ 	for (i = 0; i < CurLast; i++)
+ 		drw_cur_free(drw, cursor[i]);
+-	for (i = 0; i < LENGTH(colors); i++)
++	for (i = 0; i < LENGTH(colors) + 1; i++)
+ 		drw_scm_free(drw, scheme[i], 3);
+ 	free(scheme);
+ 	XDestroyWindow(dpy, wmcheckwin);
+@@ -836,6 +874,110 @@
+ 	return m;
+ }
+ 
++/* status2d color code: ^c#RRGGBB^ */
++static int
++statuscodesize(const char *text)
++{
++	int i;
++
++	if (text[0] != '^' || text[1] != 'c' || text[2] != '#')
++		return 0;
++	for (i = 3; i < 9; i++)
++		if (!((text[i] >= '0' && text[i] <= '9')
++		   || (text[i] >= 'a' && text[i] <= 'f')
++		   || (text[i] >= 'A' && text[i] <= 'F')))
++			return 0;
++	return text[9] == '^' ? 10 : 0;
++}
++
++static unsigned int
++statuswidth(const char *text)
++{
++	/* ^c#RRGGBB^ codes and statuscmd section markers (< ' ') take no space */
++	char buf[1024];
++	size_t len = 0;
++	int codesz;
++
++	while (*text) {
++		if ((unsigned char)*text < ' ') {
++			text++;
++			continue;
++		}
++		if ((codesz = statuscodesize(text))) {
++			text += codesz;
++			continue;
++		}
++		if (len < sizeof(buf) - 1)
++			buf[len++] = *text;
++		text++;
++	}
++	buf[len] = '\0';
++	return drw_fontset_getwidth(drw, buf);
++}
++
++static void
++drawstatus(int x, int w, const char *text)
++{
++	static struct {
++		char hex[8];
++		Clr clr;
++	} cache[32];
++	static unsigned int ncache;
++	Clr *saved = drw->scheme, tmp[3];
++	char buf[1024], hex[8];
++	const char *p = text;
++	unsigned int i, sw;
++	size_t len = 0;
++	int codesz, lpad = lrpad / 2 - 2;
++
++	tmp[ColFg] = saved[ColFg];
++	tmp[ColBg] = saved[ColBg];
++	tmp[ColBorder] = saved[ColBorder];
++	while (*p && w > 0) {
++		if ((codesz = statuscodesize(p)) || (unsigned char)*p < ' ') {
++			if (len) {
++				buf[len] = '\0';
++				sw = drw_fontset_getwidth(drw, buf) + lpad;
++				drw_text(drw, x, 0, w, bh, lpad, buf, 0);
++				x += sw;
++				w = sw < (unsigned int)w ? w - sw : 0;
++				lpad = 0;
++				len = 0;
++				if (!w)
++					break;
++			}
++			if (!codesz) { /* statuscmd section marker */
++				p++;
++				continue;
++			}
++			memcpy(hex, p + 2, 7);
++			hex[7] = '\0';
++			for (i = 0; i < ncache; i++)
++				if (!strcmp(cache[i].hex, hex))
++					break;
++			if (i == ncache && ncache < LENGTH(cache)) {
++				strcpy(cache[ncache].hex, hex);
++				drw_clr_create(drw, &cache[ncache].clr, hex);
++				ncache++;
++			}
++			if (i < ncache) {
++				tmp[ColFg] = cache[i].clr;
++				drw_setscheme(drw, tmp);
++			}
++			p += codesz;
++			continue;
++		}
++		if (len < sizeof(buf) - 1)
++			buf[len++] = *p;
++		p++;
++	}
++	if (len && w > 0) {
++		buf[len] = '\0';
++		drw_text(drw, x, 0, w, bh, lpad, buf, 0);
++	}
++	drw_setscheme(drw, saved);
++}
++
+ void
+ drawbar(Monitor *m)
+ {
+@@ -851,8 +993,8 @@
+ 	/* draw status first so it can be overdrawn by tags later */
+ 	if (m == selmon) { /* status is only drawn on selected monitor */
+ 		drw_setscheme(drw, scheme[SchemeNorm]);
+-		tw = TEXTW(stext) - lrpad + 2; /* 2px right padding */
+-		drw_text(drw, m->ww - sw - 2 * sp, 0, sw, bh, 0, stext, 0);
++		tw = statuswidth(stext) + lrpad / 2 + 2; /* 2px extra right padding */
++		drawstatus(m->ww - tw - 2 * sp, tw, stext);
+ 	}
+ 
+ 	for (c = m->clients; c; c = c->next) {
+@@ -1018,6 +1160,36 @@
+ 	return atom;
+ }
+ 
++pid_t
++getstatusbarpid(void)
++{
++	char buf[32], *str = buf, *c;
++	FILE *fp;
++
++	if (statuspid > 0) {
++		snprintf(buf, sizeof(buf), "/proc/%u/cmdline", statuspid);
++		if ((fp = fopen(buf, "r"))) {
++			if (fgets(buf, sizeof(buf), fp)) {
++				str = buf;
++				while ((c = strchr(str, '/')))
++					str = c + 1;
++				fclose(fp);
++				if (!strcmp(str, STATUSBAR))
++					return statuspid;
++			} else
++				fclose(fp);
++		}
++	}
++	if (!(fp = popen("pidof -s "STATUSBAR, "r")))
++		return -1;
++	if (!fgets(buf, sizeof(buf), fp)) {
++		pclose(fp);
++		return -1;
++	}
++	pclose(fp);
++	return strtol(buf, NULL, 10);
++}
++
+ int
+ getrootptr(int *x, int *y)
+ {
+@@ -2198,7 +2370,8 @@
+ 	cursor[CurResize] = drw_cur_create(drw, XC_sizing);
+ 	cursor[CurMove] = drw_cur_create(drw, XC_fleur);
+ 	/* init appearance */
+-	scheme = ecalloc(LENGTH(colors), sizeof(Clr *));
++	scheme = ecalloc(LENGTH(colors) + 1, sizeof(Clr *));
++	scheme[LENGTH(colors)] = drw_scm_create(drw, colors[0], 3);
+ 	for (i = 0; i < LENGTH(colors); i++)
+ 		scheme[i] = drw_scm_create(drw, colors[i], 3);
+ 	/* init bars */
+@@ -2260,6 +2433,19 @@
+ }
+ 
+ void
++sigstatusbar(const Arg *arg)
++{
++	union sigval sv;
++
++	if (!statussig)
++		return;
++	sv.sival_int = arg->i;
++	if ((statuspid = getstatusbarpid()) <= 0)
++		return;
++	sigqueue(statuspid, SIGRTMIN + statussig, sv);
++}
++
++void
+ spawn(const Arg *arg)
+ {
+ 	struct sigaction sa;
+@@ -2874,10 +3060,11 @@
+ {
+ 	loadxrdb();
+   	int i;
+-  	for (i = 0; i < LENGTH(colors); i++) {
++  	for (i = 0; i < LENGTH(colors) + 1; i++) {
+ 		drw_scm_free(drw, scheme[i], 3);
+-    	scheme[i] = drw_scm_create(drw, colors[i], 3);
++    	scheme[i] = drw_scm_create(drw, colors[i < LENGTH(colors) ? i : 0], 3);
+   	}
++  	drawbar(selmon);
+   	focus(NULL);
+   	arrange(NULL);
+ }

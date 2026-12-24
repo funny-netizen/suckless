@@ -1,0 +1,37 @@
+--- a/dwm.c
++++ b/dwm.c
+@@ -218,6 +218,7 @@
+ static void spiral(Monitor *m);
+ static void focusmon(const Arg *arg);
+ static void focusstack(const Arg *arg);
++static void followtags(Client *c);
+ static void getgaps(Monitor *m, int *oh, int *ov, int *ih, int *iv, unsigned int *nc);
+ static pid_t getstatusbarpid(void);
+ static Atom getatomprop(Client *c, Atom prop);
+@@ -467,6 +468,18 @@
+ 	fclose(f);
+ }
+ 
++void
++followtags(Client *c)
++{
++	Arg a;
++
++	if ((c->tags & TAGMASK)
++	&& !(c->tags & c->mon->tagset[c->mon->seltags])) {
++		a.ui = c->tags & TAGMASK;
++		view(&a);
++	}
++}
++
+ int
+ applysizehints(Client *c, int *x, int *y, int *w, int *h, int interact)
+ {
+@@ -1810,6 +1823,7 @@
+ 		c->mon = selmon;
+ 		applyrules(c);
+ 		applyfilerules(c);
++		followtags(c);
+ 	}
+ 
+ 	if (c->x + WIDTH(c) > c->mon->wx + c->mon->ww)

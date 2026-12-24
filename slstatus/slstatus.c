@@ -17,6 +17,9 @@ struct arg {
 	const char *args;
 };
 
+#define STATUSCLICK_SECTIONS 7
+#define STATUSCLICK_FILE "/Projects/suckless/scripts/statusclick"
+
 char buf[1024];
 static volatile sig_atomic_t done;
 static volatile sig_atomic_t clicked;
@@ -33,19 +36,69 @@ terminate(const int signo)
 		done = 1;
 }
 
-/* statuscmd: dwm sends SIGRTMIN+section with the mouse button in
- * si_value when a clickable status section is clicked. Clickable
- * sections (markers in config.h, left click/button 1 only):
- * 1=volume, 2=network, 3=cpu, 4=mem, 5=gpu, 6=vram, 7=date. */
+/* statuscmd: dwm sends SIGRTMIN+section via sigqueue() with the mouse button
+ * in si_value.sival_int when a clickable status section is clicked.
+ * Sections 1..7 correspond to \001..\007 markers in config.h. */
 static void
 statusclick(int signum, siginfo_t *si, void *ucontext)
 {
 	(void)ucontext;
-	if (si->si_value.sival_int != 1)
+	if (si->si_code != SI_QUEUE)
 		return;
+	clickbutton = si->si_value.sival_int;
 	clicksection = signum - SIGRTMIN;
-	clickbutton = 1;
 	clicked = 1;
+}
+
+static void
+spawnstatuscmd(const char *cmd)
+{
+	char *buf;
+	size_t n;
+
+	if (!cmd || !*cmd)
+		return;
+	n = strlen(cmd) + sizeof("() >/dev/null 2>&1 &");
+	if (!(buf = malloc(n)))
+		return;
+	snprintf(buf, n, "(%s) >/dev/null 2>&1 &", cmd);
+	system(buf);
+	free(buf);
+}
+
+/* Click actions are read at click time from ~/Projects/suckless/scripts/statusclick
+ * so they can be edited without recompiling. If the file is absent, clicks are
+ * ignored. */
+static void
+runstatusclick(int section, int button)
+{
+	char path[512], line[1024], cmd[900];
+	const char *home;
+	int sec, btn;
+	FILE *f;
+	size_t n;
+
+	if (section < 1 || section > STATUSCLICK_SECTIONS || button < 1)
+		return;
+
+	if (!(home = getenv("HOME"))
+	|| snprintf(path, sizeof path, "%s%s", home, STATUSCLICK_FILE) >= (int)sizeof path
+	|| !(f = fopen(path, "r")))
+		return;
+
+	while (fgets(line, sizeof line, f)) {
+		if (line[0] == '#' || line[0] == '\n' || line[0] == '\r')
+			continue;
+		if (sscanf(line, "%d|%d|%899[^\n]", &sec, &btn, cmd) == 3
+		&& sec == section && btn == button) {
+			n = strlen(cmd);
+			while (n > 0 && (cmd[n - 1] == '\r' || cmd[n - 1] == '\n'))
+				cmd[--n] = '\0';
+			spawnstatuscmd(cmd);
+			break;
+		}
+	}
+	fclose(f);
 }
 
 static void
@@ -68,7 +121,7 @@ main(int argc, char *argv[])
 	struct sigaction act;
 	struct timespec start, current, diff, intspec, wait;
 	size_t i, len;
-	int sflag, ret;
+	int sflag, ret, button, section;
 	char status[MAXLEN];
 	const char *res;
 
@@ -90,6 +143,10 @@ main(int argc, char *argv[])
 	if (argc)
 		usage();
 
+	/* dwm ignores SIGCHLD and slstatus inherits that across exec; reset it
+	 * so popen()/pclose() (run_command) and system() can reap children. */
+	signal(SIGCHLD, SIG_DFL);
+
 	memset(&act, 0, sizeof(act));
 	act.sa_handler = terminate;
 	sigaction(SIGINT,  &act, NULL);
@@ -98,31 +155,19 @@ main(int argc, char *argv[])
 	sigaction(SIGUSR1, &act, NULL);
 	memset(&act, 0, sizeof(act));
 	act.sa_sigaction = statusclick;
-	act.sa_flags = SA_SIGINFO;
-	sigaction(SIGRTMIN + 1, &act, NULL);
-	sigaction(SIGRTMIN + 2, &act, NULL);
-	sigaction(SIGRTMIN + 3, &act, NULL);
-	sigaction(SIGRTMIN + 4, &act, NULL);
-	sigaction(SIGRTMIN + 5, &act, NULL);
-	sigaction(SIGRTMIN + 6, &act, NULL);
-	sigaction(SIGRTMIN + 7, &act, NULL);
+	act.sa_flags = SA_SIGINFO | SA_RESTART;
+	for (i = 1; i <= STATUSCLICK_SECTIONS; i++)
+		sigaction(SIGRTMIN + i, &act, NULL);
 
 	if (!sflag && !(dpy = XOpenDisplay(NULL)))
 		die("XOpenDisplay: Failed to open display");
 
 	do {
 		if (clicked) {
+			button = clickbutton;
+			section = clicksection;
 			clicked = 0;
-			if (clickbutton == 1 && clicksection == 1)
-				system("pavucontrol -t 3 >/dev/null 2>&1 &");
-			else if (clickbutton == 1 && clicksection == 2)
-				system("\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/network-click.sh\" >/dev/null 2>&1 &");
-			else if (clickbutton == 1 && (clicksection == 3 || clicksection == 4))
-				system("\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/monitor-click.sh\" htop >/dev/null 2>&1 &");
-			else if (clickbutton == 1 && (clicksection == 5 || clicksection == 6))
-				system("\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/monitor-click.sh\" nvtop >/dev/null 2>&1 &");
-			else if (clickbutton == 1 && clicksection == 7)
-				system("\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/calendar-click.sh\" >/dev/null 2>&1 &");
+			runstatusclick(section, button);
 		}
 
 		if (clock_gettime(CLOCK_MONOTONIC, &start) < 0)

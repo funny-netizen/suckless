@@ -6,8 +6,8 @@
 static const char font[]        = "JetBrainsMono Nerd Font:size=17:antialias=true:autohint=true";
 static const char* normbgcolor  = C_BG_ALT;
 static const char* normfgcolor  = C_FG_DIM;
-static const char* selbgcolor   = C_BLUE;    /* aksen ungu tema */
-static const char* selfgcolor   = C_BG;      /* teks gelap di atas aksen */
+static const char* selbgcolor   = C_BLUE;
+static const char* selfgcolor   = C_BG;
 static const char* urgbgcolor   = C_BG;
 static const char* urgfgcolor   = C_RED;
 static const char before[]      = "<";
@@ -41,7 +41,7 @@ static const Key keys[] = {
 	/* modifier             key        function     argument */
 	{ MODKEY|ShiftMask,     XK_Return, focusonce,   { 0 } },
 	{ MODKEY|ShiftMask,     XK_Return, spawn,       { 0 } },
-	{ MODKEY|ShiftMask,     XK_t,      focusonce,   { 0 } }, /* new tab (like kitty) */
+	{ MODKEY|ShiftMask,     XK_t,      focusonce,   { 0 } }, /* new tab */
 	{ MODKEY|ShiftMask,     XK_t,      spawn,       { 0 } },
 
 	{ MODKEY|ShiftMask,     XK_l,      rotate,      { .i = +1 } },
@@ -49,7 +49,7 @@ static const Key keys[] = {
 	{ MODKEY|ShiftMask,     XK_j,      movetab,     { .i = -1 } },
 	{ MODKEY|ShiftMask,     XK_k,      movetab,     { .i = +1 } },
 	{ MODKEY,               XK_Tab,    rotate,      { .i = +1 } }, /* next tab (cycles) */
-	{ MODKEY|ShiftMask,     XK_Tab,    rotate,      { .i = -1 } }, /* previous tab (Ctrl+Shift+Tab) */
+	{ MODKEY|ShiftMask,     XK_Tab,    rotate,      { .i = -1 } }, /* previous tab */
 
 	{ MODKEY,               XK_grave,  spawn,       SETPROP("_TABBED_SELECT_TAB") },
 	{ MODKEY,               XK_1,      move,        { .i = 0 } },
@@ -64,7 +64,7 @@ static const Key keys[] = {
 	{ MODKEY,               XK_0,      move,        { .i = 9 } },
 
 	{ MODKEY,               XK_q,      killclient,  { 0 } },
-	{ MODKEY|ShiftMask,     XK_w,      killclient,  { 0 } }, /* close active tab (like kitty) */
+	{ MODKEY|ShiftMask,     XK_w,      killclient,  { 0 } }, /* close active tab */
 
 	{ MODKEY,               XK_u,      focusurgent, { 0 } },
 	{ MODKEY|ShiftMask,     XK_u,      toggle,      { .v = (void*) &urgentswitch } },

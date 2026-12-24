@@ -1,0 +1,78 @@
+# Runtime window rules for dwm (loaded on window creation; edit without recompiling).
+# Location: ~/Projects/suckless/scripts/rules
+# Format:   class|instance|title|tag|floating|monitor|rightgap|topgap
+#   class/instance/title : case-sensitive substring of WM_CLASS / WM_NAME; "*" matches any
+#   tag                  : 1..9 to assign that tag (0 keeps compile-time/default tag)
+#   floating             : 1 = floating, 0 = tiled
+#   monitor              : -1 = any, 0..N = monitor index
+#   rightgap/topgap      : optional; >0 places floating window top-right of
+#                          workarea (below bar) with that gap, 0 = centered
+# Lines starting with # or blank lines are ignored. Last matching tag/floating/monitor wins.
+# Derived from the old deployment's config.h rules.
+Yad|*|*|0|1|-1
+mpv|*|*|0|1|-1
+Viewnior|*|*|0|1|-1
+feh|*|*|0|1|-1
+Xarchiver|*|*|0|1|-1
+Prism|*|*|0|1|-1
+galculator|*|*|0|1|-1
+Galculator|*|*|0|1|-1
+pavucontrol|*|*|0|1|-1
+network-info|*|*|0|1|-1|15|15
+*|network-info|*|0|1|-1|15|15
+htop|*|*|0|1|-1
+nvtop|*|*|0|1|-1
+calendar|*|*|0|1|-1|15|15
+*|calendar|*|0|1|-1|15|15
+qt5ct|*|*|0|1|-1
+qt6ct|*|*|0|1|-1
+Kvantum Manager|*|*|0|1|-1
+Lxtask|*|*|0|1|-1
+Arandr|*|*|0|1|-1
+Lxappearance|*|*|0|1|-1
+Nwg-look|*|*|0|1|-1
+GParted|*|*|0|1|-1
+Timeshift-gtk|*|*|0|1|-1
+keepassxc|*|*|0|1|-1
+Simple-scan|*|*|0|1|-1
+Xfburn|*|*|0|1|-1
+alsamixer|*|*|0|1|-1
+System-config-printer.py|*|*|0|1|-1
+kitty|*|*|1|0|-1
+st-256color|*|*|1|0|-1
+firefox|*|*|2|0|-1
+Firefox|*|*|2|0|-1
+firedragon|*|*|2|0|-1
+Firedragon|*|*|2|0|-1
+helium|*|*|2|0|-1
+Helium|*|*|2|0|-1
+librewolf|*|*|2|0|-1
+LibreWolf|*|*|2|0|-1
+Thunar|*|*|3|0|-1
+thunderbird|*|*|4|0|-1
+Thunderbird|*|*|4|0|-1
+geany|*|*|4|0|-1
+Geany|*|*|4|0|-1
+onlyoffice|*|*|4|0|-1
+Onlyoffice|*|*|4|0|-1
+ai.storyteller.wordcraft|*|*|4|0|-1
+TelegramDesktop|*|*|5|0|-1
+spartanport|*|*|6|0|-1
+bbport_launcher.py|*|*|6|0|-1
+Cemu|*|*|6|0|-1
+Ryujinx|*|*|6|0|-1
+steam|*|*|7|0|-1
+Steam|*|*|7|0|-1
+epicgameslauncher|*|*|7|0|-1
+EpicGamesLauncher|*|*|7|0|-1
+net.lutris.Lutris|*|*|7|0|-1
+heroic|*|*|7|0|-1
+Heroic|*|*|7|0|-1
+SubtitleEdit|*|*|8|0|-1
+md.obsidian.Obsidian|*|*|9|0|-1
+lm studio|*|*|9|0|-1
+LM Studio|*|*|9|0|-1
+ai.elementlabs.bionic|*|*|9|0|-1
+Strata-desktop|*|*|9|0|-1
+ai.opencode.desktop|*|*|9|0|-1
+obs|*|OBS|9|0|-1

@@ -1,0 +1,10 @@
+--- a/keys
++++ b/keys
+@@ -32,6 +32,7 @@
+ Super                     Tab          view      prev
+ Super+Shift               l            cyclelayout +1
+ Super                     space        togglefloating
++Super                     f            togglefullscr
+ Super+Shift               f            togglefullscr
+ Super                     F5           xrdb
+ Super+Control             r            reloadkeys

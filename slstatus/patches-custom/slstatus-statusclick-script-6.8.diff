@@ -1,0 +1,48 @@
+--- a/slstatus.c
++++ b/slstatus.c
+@@ -66,29 +66,14 @@
+ 	free(buf);
+ }
+ 
+-static const char *
+-defaultclickcmd(int section)
+-{
+-	switch (section) {
+-	case 1:  return "pavucontrol -t 3";
+-	case 2:  return "\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/network-click.sh\"";
+-	case 3:
+-	case 4:  return "\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/monitor-click.sh\" htop";
+-	case 5:
+-	case 6:  return "\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/monitor-click.sh\" nvtop";
+-	case 7:  return "\"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/calendar-click.sh\"";
+-	}
+-	return NULL;
+-}
+-
+ /* Click actions are read at click time from ~/Projects/suckless/scripts/statusclick
+- * so they can be edited without recompiling. If the file is absent, built-in
+- * defaults derived from the reference deployment are used. */
++ * so they can be edited without recompiling. If the file is absent, clicks are
++ * ignored. */
+ static void
+ runstatusclick(int section, int button)
+ {
+ 	char path[512], line[1024], cmd[900];
+-	const char *home, *fallback;
++	const char *home;
+ 	int sec, btn;
+ 	FILE *f;
+ 	size_t n;
+@@ -98,11 +83,8 @@
+ 
+ 	if (!(home = getenv("HOME"))
+ 	|| snprintf(path, sizeof path, "%s%s", home, STATUSCLICK_FILE) >= (int)sizeof path
+-	|| !(f = fopen(path, "r"))) {
+-		if ((fallback = defaultclickcmd(section)) && button == 1)
+-			spawnstatuscmd(fallback);
++	|| !(f = fopen(path, "r")))
+ 		return;
+-	}
+ 
+ 	while (fgets(line, sizeof line, f)) {
+ 		if (line[0] == '#' || line[0] == '\n' || line[0] == '\r')

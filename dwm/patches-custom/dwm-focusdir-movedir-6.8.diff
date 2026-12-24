@@ -1,0 +1,156 @@
+--- a/dwm.c
++++ b/dwm.c
+@@ -206,12 +206,14 @@
+ static void detach(Client *c);
+ static void detachstack(Client *c);
+ static Monitor *dirtomon(int dir);
++static Client *dirtarget(const Arg *arg);
+ static void drawbar(Monitor *m);
+ static void drawbars(void);
+ static void drawstatus(int x, int w, const char *text);
+ static void enternotify(XEvent *e);
+ static void expose(XEvent *e);
+ static void focus(Client *c);
++static void focusdir(const Arg *arg);
+ static void focusin(XEvent *e);
+ static void fibonacci(Monitor *m, int s);
+ static void dwindle(Monitor *m);
+@@ -238,6 +240,7 @@
+ static void maprequest(XEvent *e);
+ static void monocle(Monitor *m);
+ static void motionnotify(XEvent *e);
++static void movedir(const Arg *arg);
+ static void movemouse(const Arg *arg);
+ static Client *nexttagged(Client *c);
+ static Client *nexttiled(Client *c);
+@@ -1211,6 +1214,119 @@
+ }
+ 
+ /* there are some broken focus acquiring clients needing extra handling */
++static Client *
++dirtarget(const Arg *arg)
++{
++	Client *s = selmon->sel, *f = NULL, *c, *next;
++
++	if (!s)
++		return NULL;
++
++	unsigned int score = -1;
++	unsigned int client_score;
++	int dist;
++	int dirweight = 20;
++	int isfloating = s->isfloating;
++
++	next = s->next;
++	if (!next)
++		next = s->mon->clients;
++	for (c = next; c != s; c = next) {
++
++		next = c->next;
++		if (!next)
++			next = s->mon->clients;
++
++		if (!ISVISIBLE(c) || c->isfloating != isfloating)
++			continue;
++
++		switch (arg->i) {
++		case 0: /* left */
++			dist = s->x - c->x - c->w;
++			client_score =
++				dirweight * MIN(abs(dist), abs(dist + s->mon->ww)) +
++				abs(s->y - c->y);
++			break;
++		case 1: /* right */
++			dist = c->x - s->x - s->w;
++			client_score =
++				dirweight * MIN(abs(dist), abs(dist + s->mon->ww)) +
++				abs(c->y - s->y);
++			break;
++		case 2: /* up */
++			dist = s->y - c->y - c->h;
++			client_score =
++				dirweight * MIN(abs(dist), abs(dist + s->mon->wh)) +
++				abs(s->x - c->x);
++			break;
++		default:
++		case 3: /* down */
++			dist = c->y - s->y - s->h;
++			client_score =
++				dirweight * MIN(abs(dist), abs(dist + s->mon->wh)) +
++				abs(c->x - s->x);
++			break;
++		}
++
++		if (((arg->i == 0 || arg->i == 2) && client_score <= score) || client_score < score) {
++			score = client_score;
++			f = c;
++		}
++	}
++
++	return f;
++}
++
++void
++focusdir(const Arg *arg)
++{
++	Client *f;
++
++	if ((f = dirtarget(arg)) && f != selmon->sel) {
++		focus(f);
++		restack(f->mon);
++	}
++}
++
++void
++movedir(const Arg *arg)
++{
++	Client *s = selmon->sel, *f;
++	Client **ps, **pf, *tmp;
++
++	if (!s || s->isfloating || !selmon->lt[selmon->sellt]->arrange)
++		return;
++	f = dirtarget(arg);
++	if (!f || f == s)
++		return;
++
++	for (ps = &s->mon->clients; *ps && *ps != s; ps = &(*ps)->next);
++	for (pf = &s->mon->clients; *pf && *pf != f; pf = &(*pf)->next);
++	if (!*ps || !*pf)
++		return;
++
++	if (s->next == f) {
++		tmp = f->next;
++		*ps = f;
++		f->next = s;
++		s->next = tmp;
++	} else if (f->next == s) {
++		tmp = s->next;
++		*pf = s;
++		s->next = f;
++		f->next = tmp;
++	} else {
++		tmp = s->next;
++		s->next = f->next;
++		f->next = tmp;
++		*ps = f;
++		*pf = s;
++	}
++
++	arrange(selmon);
++	restack(selmon);
++}
++
+ void
+ focusin(XEvent *e)
+ {
+@@ -1416,8 +1532,10 @@
+ 	{ "cyclelayout",    cyclelayout,    ARG_INT    },
+ 	{ "setlayout",      setlayout,      ARG_LAYOUT },
+ 	{ "focusstack",     focusstack,     ARG_INT    },
++	{ "focusdir",       focusdir,       ARG_INT    },
+ 	{ "incnmaster",     incnmaster,     ARG_INT    },
+ 	{ "setmfact",       setmfact,       ARG_FLOAT  },
++	{ "movedir",        movedir,        ARG_INT    },
+ 	{ "view",           view,           ARG_UINT   },
+ 	{ "viewtoleft",     viewtoleft,     ARG_NONE   },
+ 	{ "viewtoright",    viewtoright,    ARG_NONE   },

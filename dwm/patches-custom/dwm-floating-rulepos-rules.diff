@@ -1,0 +1,33 @@
+--- a/rules
++++ b/rules
+@@ -1,10 +1,12 @@
+ # Runtime window rules for dwm (loaded on window creation; edit without recompiling).
+ # Location: ~/Projects/suckless/scripts/rules
+-# Format:   class|instance|title|tag|floating|monitor
++# Format:   class|instance|title|tag|floating|monitor|rightgap|topgap
+ #   class/instance/title : case-sensitive substring of WM_CLASS / WM_NAME; "*" matches any
+ #   tag                  : 1..9 to assign that tag (0 keeps compile-time/default tag)
+ #   floating             : 1 = floating, 0 = tiled
+ #   monitor              : -1 = any, 0..N = monitor index
++#   rightgap/topgap      : optional; >0 places floating window top-right of
++#                          workarea (below bar) with that gap, 0 = centered
+ # Lines starting with # or blank lines are ignored. Last matching tag/floating/monitor wins.
+ # Derived from the old deployment's config.h rules.
+ Yad|*|*|0|1|-1
+@@ -16,12 +18,12 @@
+ galculator|*|*|0|1|-1
+ Galculator|*|*|0|1|-1
+ pavucontrol|*|*|0|1|-1
+-network-info|*|*|0|1|-1
+-*|network-info|*|0|1|-1
++network-info|*|*|0|1|-1|15|15
++*|network-info|*|0|1|-1|15|15
+ htop|*|*|0|1|-1
+ nvtop|*|*|0|1|-1
+-calendar|*|*|0|1|-1
+-*|calendar|*|0|1|-1
++calendar|*|*|0|1|-1|15|15
++*|calendar|*|0|1|-1|15|15
+ qt5ct|*|*|0|1|-1
+ qt6ct|*|*|0|1|-1
+ Kvantum Manager|*|*|0|1|-1

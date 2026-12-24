@@ -1,0 +1,75 @@
+--- a/dwm.c
++++ b/dwm.c
+@@ -162,6 +162,7 @@
+ } Rule;
+ 
+ /* function declarations */
++static void applyfilerules(Client *c);
+ static void applyrules(Client *c);
+ static int applysizehints(Client *c, int *x, int *y, int *w, int *h, int interact);
+ static void arrange(Monitor *m);
+@@ -352,6 +353,56 @@
+ 	c->tags = c->tags & TAGMASK ? c->tags & TAGMASK : c->mon->tagset[c->mon->seltags];
+ }
+ 
++void
++applyfilerules(Client *c)
++{
++	char path[512], line[512], cl[64], in[64], ti[64], extra;
++	const char *home, *class, *instance;
++	int tag, fl, mon, lineno = 0;
++	Monitor *m;
++	FILE *f;
++	XClassHint ch = { NULL, NULL };
++
++	if (!(home = getenv("HOME")))
++		return;
++	if (snprintf(path, sizeof path, "%s/Projects/suckless/scripts/rules", home) >= (int)sizeof path)
++		return;
++	if (!(f = fopen(path, "r")))
++		return;
++
++	XGetClassHint(dpy, c->win, &ch);
++	class    = ch.res_class ? ch.res_class : broken;
++	instance = ch.res_name  ? ch.res_name  : broken;
++
++	while (fgets(line, sizeof line, f)) {
++		lineno++;
++		if (line[0] == '#' || line[0] == '\n' || line[0] == '\r')
++			continue;
++		if (sscanf(line, "%63[^|]|%63[^|]|%63[^|]|%d|%d|%d %c",
++			cl, in, ti, &tag, &fl, &mon, &extra) == 6) {
++			if ((strcmp(cl, "*") && !strstr(class, cl))
++			|| (strcmp(in, "*") && !strstr(instance, in))
++			|| (strcmp(ti, "*") && !strstr(c->name, ti)))
++				continue;
++			if (tag > 0 && tag < 32)
++				c->tags = (1u << (tag - 1)) & TAGMASK;
++			if (fl == 0 || fl == 1)
++				c->isfloating = fl;
++			if (mon >= 0) {
++				for (m = mons; m && m->num != mon; m = m->next);
++				if (m)
++					c->mon = m;
++			}
++		} else
++			fprintf(stderr, "dwm: rules: ignoring line %d of %s\n", lineno, path);
++	}
++	if (ch.res_class)
++		XFree(ch.res_class);
++	if (ch.res_name)
++		XFree(ch.res_name);
++	fclose(f);
++}
++
+ int
+ applysizehints(Client *c, int *x, int *y, int *w, int *h, int interact)
+ {
+@@ -1151,6 +1202,7 @@
+ 	} else {
+ 		c->mon = selmon;
+ 		applyrules(c);
++		applyfilerules(c);
+ 	}
+ 
+ 	if (c->x + WIDTH(c) > c->mon->wx + c->mon->ww)

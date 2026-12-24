@@ -1,0 +1,75 @@
+--- a/dwm.c
++++ b/dwm.c
+@@ -126,6 +126,7 @@
+ 	int bw, oldbw;
+ 	unsigned int tags;
+ 	int isfixed, isfloating, isurgent, neverfocus, oldstate, isfullscreen;
++	int rightgap, topgap;
+ 	Client *next;
+ 	Client *snext;
+ 	Monitor *mon;
+@@ -176,6 +177,7 @@
+ 	unsigned int tags;
+ 	int isfloating;
+ 	int monitor;
++	int rightgap, topgap; /* >0: floating at top-right of workarea with this gap; 0 = centered */
+ } Rule;
+ 
+ typedef struct {
+@@ -410,6 +412,10 @@
+ 		&& (!r->instance || strstr(instance, r->instance)))
+ 		{
+ 			c->isfloating = r->isfloating;
++			if (r->rightgap > 0)
++				c->rightgap = r->rightgap;
++			if (r->topgap > 0)
++				c->topgap = r->topgap;
+ 			c->tags |= r->tags;
+ 			for (m = mons; m && m->num != r->monitor; m = m->next);
+ 			if (m)
+@@ -428,7 +434,7 @@
+ {
+ 	char path[512], line[512], cl[64], in[64], ti[64], extra;
+ 	const char *home, *class, *instance;
+-	int tag, fl, mon, lineno = 0;
++	int tag, fl, mon, rg = 0, tg = 0, n, lineno = 0;
+ 	Monitor *m;
+ 	FILE *f;
+ 	XClassHint ch = { NULL, NULL };
+@@ -448,8 +454,11 @@
+ 		lineno++;
+ 		if (line[0] == '#' || line[0] == '\n' || line[0] == '\r')
+ 			continue;
+-		if (sscanf(line, "%63[^|]|%63[^|]|%63[^|]|%d|%d|%d %c",
+-			cl, in, ti, &tag, &fl, &mon, &extra) == 6) {
++		rg = 0;
++		tg = 0;
++		n = sscanf(line, "%63[^|]|%63[^|]|%63[^|]|%d|%d|%d|%d|%d %c",
++			cl, in, ti, &tag, &fl, &mon, &rg, &tg, &extra);
++		if (n == 6 || n == 7 || n == 8) {
+ 			if ((strcmp(cl, "*") && !strstr(class, cl))
+ 			|| (strcmp(in, "*") && !strstr(instance, in))
+ 			|| (strcmp(ti, "*") && !strstr(c->name, ti)))
+@@ -463,6 +472,10 @@
+ 				if (m)
+ 					c->mon = m;
+ 			}
++			if (rg > 0)
++				c->rightgap = rg;
++			if (tg > 0)
++				c->topgap = tg;
+ 		} else
+ 			fprintf(stderr, "dwm: rules: ignoring line %d of %s\n", lineno, path);
+ 	}
+@@ -1965,6 +1978,11 @@
+ 	updatewmhints(c);
+ 	c->x = c->mon->mx + (c->mon->mw - WIDTH(c)) / 2;
+ 	c->y = c->mon->my + (c->mon->mh - HEIGHT(c)) / 2;
++	if (c->rightgap > 0)
++		c->x = MAX(c->mon->wx, c->mon->wx + c->mon->ww - WIDTH(c) - c->rightgap);
++	if (c->topgap > 0)
++		c->y = MIN(c->mon->wy + c->topgap,
++		           c->mon->wy + MAX(0, c->mon->wh - HEIGHT(c)));
+ 	XSelectInput(dpy, w, EnterWindowMask|FocusChangeMask|PropertyChangeMask|StructureNotifyMask);
+ 	grabbuttons(c, 0);
+ 	if (!c->isfloating)

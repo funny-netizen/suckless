@@ -25,7 +25,7 @@ directories hold the reference diffs already applied to each project.
 | `htop/`, `nvtop/` | Module-specific monitor configs used by the statusbar popups (`HTOPRC`, `nvtop -c`). |
 | `dunst/` | Notification daemon config `dunstrc` (dunst ≥1.13 syntax; Tokyo Night palette; `progress_bar` for `int:value` volume hints; icon theme `candy-icons-master` + hicolor) and `reload` restart script. |
 | `picom/` | Compositor config (`picom.conf`, v13): glx, vsync, blur, shadows, rounded corners, inactive-window opacity/dim and open/close/tag animations. |
-| `themes/` | Shared palette. `current.h` includes `tokyonight-purple-dark.h` (Tokyo Night Purple Dark, Storm palette + purple accent); `tokyonight-pastel.h` is kept as an alternative. Included by `dwm`, `st`, `dmenu` and `tabbed`; `slstatus` hardcodes matching colors. |
+| `themes/` | Shared palette. `current.h` includes `tokyonight-purple-dark.h` (Tokyo Night Purple Dark, Storm palette + purple accent); `tokyonight-pastel.h` is kept as an alternative. Included by `dwm`, `st`, `dmenu`, `tabbed` and `slstatus`. |
 | `scripts/` | `autostart.sh` (run by dwm), `tabbed-st.sh`, `gpu-status.sh`, `network-status.sh`, `volume-status.sh`, `volume.sh`, `volume-pamixer.sh`, click handlers (`calendar-click.sh`, `network-click.sh`, `monitor-click.sh`). |
 | `install.sh` | Build and install only projects whose sources changed, plus the dwm X session entry. |
 
@@ -216,9 +216,9 @@ patches are kept in `patches/`.
 | `vertpad`/`sidepad` | `dwm/config.h` | `15` | Bar padding. |
 
 - **Theme:** `themes/current.h` currently includes
-  `tokyonight-purple-dark.h`. Rebuild `dwm`, `st`, `dmenu` and `tabbed` after
-  changing it; `slstatus` colors are hardcoded and must be edited in
-  `slstatus/config.h`.
+  `tokyonight-purple-dark.h`. Rebuild `dwm`, `st`, `dmenu`, `tabbed` and
+  `slstatus` after changing it; all five read `C_*` palette macros from
+  `themes/current.h`.
 - **dwm rules:** window classes map to tags and floating rules in
   `dwm/config.h`. Rules support right/top gaps (`>0` places the window at the
   workarea's top-right corner; `0` centers it).

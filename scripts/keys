@@ -1,0 +1,127 @@
+# Runtime keybindings for dwm (loaded at startup and on reload; no recompile needed).
+# Location: ~/Projects/suckless/scripts/keys
+# Format:   MODIFIERS KEYSYM FUNCTION [ARGUMENT]
+#   MODIFIERS : none, shift, control/ctrl, mod1/alt, mod2..mod5, mod4/super/modkey, lock
+#               combine with "+" (e.g. Super+Shift+Control)
+#   KEYSYM    : X11 keysym name (Return, d, F5, XF86AudioRaiseVolume, ...)
+#   FUNCTION  : spawn, killclient, quit, togglebar, togglefloating, togglefullscr, zoom, xrdb,
+#               reloadkeys, cyclelayout, setlayout, focusstack, focusdir,
+#               movedir, incnmaster, setmfact, view, viewtoleft, viewtoright,
+#               tag, tagview, toggleview, toggletag, focusmon, tagmon,
+#               incrgaps, incrigaps, incrogaps, incrohgaps, incrovgaps,
+#               incrihgaps, incrivgaps, togglegaps, defaultgaps
+#   ARGUMENT  : spawn -> shell command (rest of line);
+#               view/tag/tagview/toggleview/toggletag -> 1..9, all (~0), prev (0);
+#               setmfact -> float; focusstack/incnmaster/cyclelayout/focusmon/tagmon
+#               and *gaps -> integer; setlayout -> layouts index or symbol.
+# Reload after editing: Super+Ctrl+r (or restart dwm).
+# Derived from the old deployment's config.h keys; setcfact and tagtoleft/right
+# are commented out until those patches are installed.
+
+# launchers
+Super                     d            spawn     dmenu_run -m 0
+Super                     Return       spawn     exec kitty --config "${XDG_CONFIG_HOME:-$HOME/.config}/suckless/kitty/kitty.conf"
+Super+Shift               Return       spawn     st
+Super+Control             Return       spawn     exec "${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/tabbed-st.sh"
+Super                     e            spawn     Thunar
+
+# window / wm control
+Super                     q            killclient
+Super+Shift               q            quit
+Super                     b            togglebar
+Super                     Tab          view      prev
+Super+Shift               l            cyclelayout +1
+Super                     space        togglefloating
+Super                     f            togglefullscr
+Super+Shift               f            togglefullscr
+Super                     F5           xrdb
+Super+Control             r            reloadkeys
+
+# tags
+Super                     0            view      all
+Super+Shift               0            tag       all
+Super                     1            view      1
+Super                     2            view      2
+Super                     3            view      3
+Super                     4            view      4
+Super                     5            view      5
+Super                     6            view      6
+Super                     7            view      7
+Super                     8            view      8
+Super                     9            view      9
+Super+Control             1            toggleview 1
+Super+Control             2            toggleview 2
+Super+Control             3            toggleview 3
+Super+Control             4            toggleview 4
+Super+Control             5            toggleview 5
+Super+Control             6            toggleview 6
+Super+Control             7            toggleview 7
+Super+Control             8            toggleview 8
+Super+Control             9            toggleview 9
+Super+Shift               1            tagview   1
+Super+Shift               2            tagview   2
+Super+Shift               3            tagview   3
+Super+Shift               4            tagview   4
+Super+Shift               5            tagview   5
+Super+Shift               6            tagview   6
+Super+Shift               7            tagview   7
+Super+Shift               8            tagview   8
+Super+Shift               9            tagview   9
+Super+Control+Shift       1            toggletag 1
+Super+Control+Shift       2            toggletag 2
+Super+Control+Shift       3            toggletag 3
+Super+Control+Shift       4            toggletag 4
+Super+Control+Shift       5            toggletag 5
+Super+Control+Shift       6            toggletag 6
+Super+Control+Shift       7            toggletag 7
+Super+Control+Shift       8            toggletag 8
+Super+Control+Shift       9            toggletag 9
+
+# monitors
+Super                     comma        focusmon  -1
+Super                     period       focusmon  +1
+Super+Shift               comma        tagmon    -1
+Super+Shift               period       tagmon    +1
+
+# adjacent workspace/tag (skips vacant tags)
+Super+Control             Left         viewtoleft
+Super+Control             Right        viewtoright
+
+# layout / master factor / stacks (layouts: 0 tile, 1 dwindle, 2 spiral, 3 floating, 4 monocle)
+Super                     r            setlayout 2
+Super+Shift               r            setlayout 1
+Super+Alt                 Left         setmfact  -0.05
+Super+Alt                 Right        setmfact  +0.05
+Super                     j            focusstack +1
+Super                     k            focusstack -1
+Super                     i            incnmaster +1
+Super                     o            incnmaster -1
+# Super+Alt               Up           setcfact  +0.10   # phase 3 (cfacts)
+# Super+Alt               Down         setcfact  -0.10   # phase 3 (cfacts)
+
+# vanitygaps
+Super+Alt                 h            incrgaps  +1
+Super+Alt                 l            incrgaps  -1
+Super+Alt+Shift           h            incrogaps +1
+Super+Alt+Shift           l            incrogaps -1
+Super+Alt+Control         h            incrigaps +1
+Super+Alt+Control         l            incrigaps -1
+Super+Alt                 0            togglegaps
+Super+Alt+Shift           0            defaultgaps
+
+# directional focus/move (focusdir + movedir)
+Super                     Left         focusdir  0
+Super                     Right        focusdir  1
+Super                     Up           focusdir  2
+Super                     Down         focusdir  3
+Super+Shift               Left         movedir   0
+Super+Shift               Right        movedir   1
+Super+Shift               Up           movedir   2
+Super+Shift               Down         movedir   3
+
+# media / screenshots
+none                      XF86AudioRaiseVolume spawn exec "${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume.sh" up
+none                      XF86AudioLowerVolume spawn exec "${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume.sh" down
+none                      XF86AudioMute        spawn exec "${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume.sh" mute
+none                      Print                spawn flameshot gui --path ~/Pictures/Screenshots/
+Super                     Print                spawn flameshot gui

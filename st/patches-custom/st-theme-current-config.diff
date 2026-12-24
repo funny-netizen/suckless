@@ -1,0 +1,130 @@
+--- a/st/config.h
++++ b/st/config.h
+@@ -5,6 +5,9 @@
+  *
+  * font: see http://freedesktop.org/software/fontconfig/fontconfig-user.html
+  */
++
++#include "../themes/current.h"
++
+ static char *font = "JetBrainsMono Nerd Font:size=19:antialias=true:autohint=true";
+ static int borderpx = 0;
+ 
+@@ -104,32 +107,32 @@
+ /* Terminal colors (16 first used in escape sequence) */
+ static const char *colorname[] = {
+ 	/* 8 normal colors (Tokyo Night Purple Dark) */
+-	"#414868", /* black */
+-	"#f7768e", /* red */
+-	"#9ece6a", /* green */
+-	"#e0af68", /* yellow */
+-	"#bb9af7", /* blue (purple accent) */
+-	"#7aa2f7", /* magenta (storm blue accent) */
+-	"#7dcfff", /* cyan */
+-	"#a9b1d6", /* white (fg dim) */
++	C_BLACK,   /* black */
++	C_RED,     /* red */
++	C_GREEN,   /* green */
++	C_YELLOW,  /* yellow */
++	C_BLUE,    /* blue (purple accent) */
++	C_PURPLE,  /* magenta (storm blue accent) */
++	C_CYAN,    /* cyan */
++	C_FG_DIM,  /* white (fg dim) */
+ 
+ 	/* 8 bright colors */
+-	"#737aa2", /* bright black */
+-	"#fab2bf", /* bright red */
+-	"#c8e3ab", /* bright green */
+-	"#eed2aa", /* bright yellow */
+-	"#d9c6fa", /* bright blue */
+-	"#b4cafa", /* bright magenta */
+-	"#b6e4ff", /* bright cyan */
+-	"#c0caf5", /* bright white (fg) */
++	C_BLACK_BR,   /* bright black */
++	C_RED_BR,     /* bright red */
++	C_GREEN_BR,   /* bright green */
++	C_YELLOW_BR,  /* bright yellow */
++	C_BLUE_BR,    /* bright blue */
++	C_PURPLE_BR,  /* bright magenta */
++	C_CYAN_BR,    /* bright cyan */
++	C_FG,         /* bright white (fg) */
+ 
+ 	[255] = 0,
+ 
+ 	/* more colors can be added after 255 to use with DefaultXX */
+-	"#c0caf5", /* cursor */
+-	"#7aa2f7", /* reverse cursor */
+-	"#c0caf5", /* default foreground colour */
+-	"#24283b", /* default background colour */
++	C_FG,      /* cursor */
++	C_PURPLE,  /* reverse cursor */
++	C_FG,      /* default foreground colour */
++	C_BG,      /* default background colour */
+ };
+ 
+ 
+--- a/st/config.def.h
++++ b/st/config.def.h
+@@ -5,6 +5,9 @@
+  *
+  * font: see http://freedesktop.org/software/fontconfig/fontconfig-user.html
+  */
++
++#include "../themes/current.h"
++
+ static char *font = "JetBrainsMono Nerd Font:size=19:antialias=true:autohint=true";
+ static int borderpx = 0;
+ 
+@@ -104,32 +107,32 @@
+ /* Terminal colors (16 first used in escape sequence) */
+ static const char *colorname[] = {
+ 	/* 8 normal colors (Tokyo Night Purple Dark) */
+-	"#414868", /* black */
+-	"#f7768e", /* red */
+-	"#9ece6a", /* green */
+-	"#e0af68", /* yellow */
+-	"#bb9af7", /* blue (purple accent) */
+-	"#7aa2f7", /* magenta (storm blue accent) */
+-	"#7dcfff", /* cyan */
+-	"#a9b1d6", /* white (fg dim) */
++	C_BLACK,   /* black */
++	C_RED,     /* red */
++	C_GREEN,   /* green */
++	C_YELLOW,  /* yellow */
++	C_BLUE,    /* blue (purple accent) */
++	C_PURPLE,  /* magenta (storm blue accent) */
++	C_CYAN,    /* cyan */
++	C_FG_DIM,  /* white (fg dim) */
+ 
+ 	/* 8 bright colors */
+-	"#737aa2", /* bright black */
+-	"#fab2bf", /* bright red */
+-	"#c8e3ab", /* bright green */
+-	"#eed2aa", /* bright yellow */
+-	"#d9c6fa", /* bright blue */
+-	"#b4cafa", /* bright magenta */
+-	"#b6e4ff", /* bright cyan */
+-	"#c0caf5", /* bright white (fg) */
++	C_BLACK_BR,   /* bright black */
++	C_RED_BR,     /* bright red */
++	C_GREEN_BR,   /* bright green */
++	C_YELLOW_BR,  /* bright yellow */
++	C_BLUE_BR,    /* bright blue */
++	C_PURPLE_BR,  /* bright magenta */
++	C_CYAN_BR,    /* bright cyan */
++	C_FG,         /* bright white (fg) */
+ 
+ 	[255] = 0,
+ 
+ 	/* more colors can be added after 255 to use with DefaultXX */
+-	"#c0caf5", /* cursor */
+-	"#7aa2f7", /* reverse cursor */
+-	"#c0caf5", /* default foreground colour */
+-	"#24283b", /* default background colour */
++	C_FG,      /* cursor */
++	C_PURPLE,  /* reverse cursor */
++	C_FG,      /* default foreground colour */
++	C_BG,      /* default background colour */
+ };
+ 
+ 

@@ -1,0 +1,126 @@
+--- a/slstatus/config.h
++++ b/slstatus/config.h
+@@ -1,6 +1,8 @@
+ /* See LICENSE file for copyright and license details. */
+ /* Derived from ~/dotfiles/dwm/.config/suckless/slstatus/config.h (reference only). */
+ 
++#include "../themes/current.h"
++
+ /* interval between updates (in ms) */
+ const unsigned int interval = 1000;
+ 
+@@ -14,13 +16,13 @@
+  * Marker numbers 1..7 map to SIGRTMIN+1..7; actions live in scripts/statusclick. */
+ static const struct arg args[] = {
+ 	/* function    format                                                    argument */
+-	{ cpu_perc,    "^c#7aa2f7^\003CPU %s%%\003 ", NULL },
+-	{ ram_perc,    "^c#b3a1d1^\004MEM %s%%\004 ^c#565f89^│ ", NULL },
++	{ cpu_perc,    "^c" C_PURPLE "^\003CPU %s%%\003 ", NULL },
++	{ ram_perc,    "^c" C_BLUE "^\004MEM %s%%\004 ^c" C_COMMENT "^│ ", NULL },
+ 	{ run_command, "%s", "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/gpu-status.sh\"" },
+-	{ run_command, "^c#bda996^\001%s\001 ^c#565f89^│ ",
++	{ run_command, "^c" C_YELLOW "^\001%s\001 ^c" C_COMMENT "^│ ",
+ 		"exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume-status.sh\"" },
+-	{ datetime,    "^c#a9b1d6^\007📅 %s\007 ", "%a, %-d" },
+-	{ datetime,    "^c#c0caf5^🕐 %s ^c#565f89^│ ", "%-l:%M %p" },
++	{ datetime,    "^c" C_FG_DIM "^\007📅 %s\007 ", "%a, %-d" },
++	{ datetime,    "^c" C_FG "^🕐 %s ^c" C_COMMENT "^│ ", "%-l:%M %p" },
+ 	{ run_command, "\002%s\002",
+ 		"exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/network-status.sh\"" },
+ };
+--- a/slstatus/config.def.h
++++ b/slstatus/config.def.h
+@@ -1,4 +1,7 @@
+ /* See LICENSE file for copyright and license details. */
++/* Derived from ~/dotfiles/dwm/.config/suckless/slstatus/config.h (reference only). */
++
++#include "../themes/current.h"
+ 
+ /* interval between updates (in ms) */
+ const unsigned int interval = 1000;
+@@ -9,62 +12,28 @@
+ /* maximum output string length */
+ #define MAXLEN 2048
+ 
+-/*
+- * function            description                     argument (example)
+- *
+- * battery_perc        battery percentage              battery name (BAT0)
+- *                                                     NULL on OpenBSD/FreeBSD
+- * battery_remaining   battery remaining HH:MM         battery name (BAT0)
+- *                                                     NULL on OpenBSD/FreeBSD
+- * battery_state       battery charging state          battery name (BAT0)
+- *                                                     NULL on OpenBSD/FreeBSD
+- * cat                 read arbitrary file             path
+- * cpu_freq            cpu frequency in MHz            NULL
+- * cpu_perc            cpu usage in percent            NULL
+- * datetime            date and time                   format string (%F %T)
+- * disk_free           free disk space in GB           mountpoint path (/)
+- * disk_perc           disk usage in percent           mountpoint path (/)
+- * disk_total          total disk space in GB          mountpoint path (/)
+- * disk_used           used disk space in GB           mountpoint path (/)
+- * entropy             available entropy               NULL
+- * gid                 GID of current user             NULL
+- * hostname            hostname                        NULL
+- * ipv4                IPv4 address                    interface name (eth0)
+- * ipv6                IPv6 address                    interface name (eth0)
+- * kernel_release      `uname -r`                      NULL
+- * keyboard_indicators caps/num lock indicators        format string (c?n?)
+- *                                                     see keyboard_indicators.c
+- * keymap              layout (variant) of current     NULL
+- *                     keymap
+- * load_avg            load average                    NULL
+- * netspeed_rx         receive network speed           interface name (wlan0)
+- * netspeed_tx         transfer network speed          interface name (wlan0)
+- * num_files           number of files in a directory  path
+- *                                                     (/home/foo/Inbox/cur)
+- * ram_free            free memory in GB               NULL
+- * ram_perc            memory usage in percent         NULL
+- * ram_total           total memory size in GB         NULL
+- * ram_used            used memory in GB               NULL
+- * run_command         custom shell command            command (echo foo)
+- * swap_free           free swap in GB                 NULL
+- * swap_perc           swap usage in percent           NULL
+- * swap_total          total swap size in GB           NULL
+- * swap_used           used swap in GB                 NULL
+- * temp                temperature in degree celsius   sensor file
+- *                                                     (/sys/class/thermal/...)
+- *                                                     NULL on OpenBSD
+- *                                                     thermal zone on FreeBSD
+- *                                                     (tz0, tz1, etc.)
+- * uid                 UID of current user             NULL
+- * up                  interface is running            interface name (eth0)
+- * uptime              system uptime                   NULL
+- * username            username of current user        NULL
+- * vol_perc            OSS/ALSA volume in percent      mixer file (/dev/mixer)
+- *                                                     NULL on OpenBSD/FreeBSD
+- * wifi_essid          WiFi ESSID                      interface name (wlan0)
+- * wifi_perc           WiFi signal in percent          interface name (wlan0)
+- */
++/* Colored, clickable statusbar: requires dwm status2d + statuscmd (installed).
++ * Marker numbers 1..7 map to SIGRTMIN+1..7; actions live in scripts/statusclick. */
++static const struct arg args[] = {
++	/* function    format                                                    argument */
++	{ cpu_perc,    "^c" C_PURPLE "^\003CPU %s%%\003 ", NULL },
++	{ ram_perc,    "^c" C_BLUE "^\004MEM %s%%\004 ^c" C_COMMENT "^│ ", NULL },
++	{ run_command, "%s", "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/gpu-status.sh\"" },
++	{ run_command, "^c" C_YELLOW "^\001%s\001 ^c" C_COMMENT "^│ ",
++		"exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume-status.sh\"" },
++	{ datetime,    "^c" C_FG_DIM "^\007📅 %s\007 ", "%a, %-d" },
++	{ datetime,    "^c" C_FG "^🕐 %s ^c" C_COMMENT "^│ ", "%-l:%M %p" },
++	{ run_command, "\002%s\002",
++		"exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/network-status.sh\"" },
++};
++
++/* Plain fallback (activate if status2d/statuscmd are removed from dwm):
+ static const struct arg args[] = {
+-	/* function format          argument */
+-	{ datetime, "%s",           "%F %T" },
++	{ cpu_perc,    "CPU %s%% ",          NULL },
++	{ ram_perc,    "MEM %s%% │ ",        NULL },
++	{ run_command, "VOL %s%% │ ",
++		"pactl get-sink-volume @DEFAULT_SINK@ | grep -Po '[0-9]{1,3}(?=%)' | head -1" },
++	{ datetime,    "📅 %s ",              "%a, %-d" },
++	{ datetime,    "🕐 %s",               "%-l:%M %p" },
+ };
++*/

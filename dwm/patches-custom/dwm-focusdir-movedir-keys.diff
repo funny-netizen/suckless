@@ -1,0 +1,54 @@
+--- a/keys
++++ b/keys
+@@ -5,19 +5,18 @@
+ #               combine with "+" (e.g. Super+Shift+Control)
+ #   KEYSYM    : X11 keysym name (Return, d, F5, XF86AudioRaiseVolume, ...)
+ #   FUNCTION  : spawn, killclient, quit, togglebar, togglefloating, togglefullscr, zoom, xrdb,
+-#               reloadkeys, cyclelayout, setlayout, focusstack, incnmaster,
+-#               setmfact, view, viewtoleft, viewtoright, tag, tagview,
+-#               toggleview, toggletag, focusmon, tagmon, incrgaps, incrigaps,
+-#               incrogaps, incrohgaps, incrovgaps, incrihgaps, incrivgaps,
+-#               togglegaps, defaultgaps
++#               reloadkeys, cyclelayout, setlayout, focusstack, focusdir,
++#               movedir, incnmaster, setmfact, view, viewtoleft, viewtoright,
++#               tag, tagview, toggleview, toggletag, focusmon, tagmon,
++#               incrgaps, incrigaps, incrogaps, incrohgaps, incrovgaps,
++#               incrihgaps, incrivgaps, togglegaps, defaultgaps
+ #   ARGUMENT  : spawn -> shell command (rest of line);
+ #               view/tag/tagview/toggleview/toggletag -> 1..9, all (~0), prev (0);
+ #               setmfact -> float; focusstack/incnmaster/cyclelayout/focusmon/tagmon
+ #               and *gaps -> integer; setlayout -> layouts index or symbol.
+ # Reload after editing: Super+Ctrl+r (or restart dwm).
+-# Derived from the old deployment's config.h keys; Phase 3 functions (focusdir,
+-# movedir, setcfact, tagtoleft/right) are commented out until those patches
+-# are installed.
++# Derived from the old deployment's config.h keys; setcfact and tagtoleft/right
++# are commented out until those patches are installed.
+ 
+ # launchers
+ Super                     d            spawn     dmenu_run -m 0
+@@ -109,15 +108,15 @@
+ Super+Alt                 0            togglegaps
+ Super+Alt+Shift           0            defaultgaps
+ 
+-# phase 3 directional focus/move (enable after installing focusdir + movedir)
+-# Super                   Left         focusdir  0
+-# Super                   Right        focusdir  1
+-# Super                   Up           focusdir  2
+-# Super                   Down         focusdir  3
+-# Super+Shift             Left         movedir   0
+-# Super+Shift             Right        movedir   1
+-# Super+Shift             Up           movedir   2
+-# Super+Shift             Down         movedir   3
++# directional focus/move (focusdir + movedir)
++Super                     Left         focusdir  0
++Super                     Right        focusdir  1
++Super                     Up           focusdir  2
++Super                     Down         focusdir  3
++Super+Shift               Left         movedir   0
++Super+Shift               Right        movedir   1
++Super+Shift               Up           movedir   2
++Super+Shift               Down         movedir   3
+ 
+ # media / screenshots
+ none                      XF86AudioRaiseVolume spawn exec "${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume.sh" up
