@@ -1,19 +1,14 @@
 #!/bin/sh
-# network-click.sh - aksi klik ikon network di statusbar slstatus
-# (section 2 / SIGRTMIN+2, lihat slstatus/config.h + slstatus.c).
+# slstatus-network.sh - modul network slstatus (section 2 / SIGRTMIN+2).
+#   (tanpa argumen) / status : ikon koneksi berwarna untuk statusbar
+#   click                    : aksi klik (NM GUI / info di terminal floating)
+#   --show nm|dhcpcd|generic : tampilan internal di dalam terminal
 #
-# NetworkManager aktif  -> GUI nm-connection-editor.
-# Selain itu (dhcpcd)   -> info lease/interface di terminal st floating
-#                          (class network-info, rule floating di dwm;
-#                          kitty hanya fallback bila st tidak ada).
-# Deteksi runtime, jadi script yang sama jalan untuk keduanya.
-#
-# NETWORK_CLICK_DRY_RUN=1 hanya mencetak keputusan, tidak membuka apa pun.
+# NETWORK_CLICK_DRY_RUN=1 hanya mencetak keputusan mode click, tidak membuka apa pun.
 
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/suckless"
 
-# Interface pembawa default route, else alamat global pertama
-# (sama seperti network-status.sh).
+# Interface pembawa default route, else alamat global pertama.
 detect_dev() {
     dev=$(ip -4 route show default 2>/dev/null |
         awk '{ for (i = 1; i <= NF; i++) if ($i == "dev") { print $(i + 1); exit } }')
@@ -22,10 +17,37 @@ detect_dev() {
     printf '%s' "$dev"
 }
 
-# Mode tampil di dalam terminal: "$0 --show nm|dhcpcd|generic"
-if [ "$1" = "--show" ]; then
+status() {
+    RED='^c#f7768e^'
+    CYAN='^c#7dcfff^'
+
+    dev=$(detect_dev)
+
+    if [ -z "$dev" ]; then
+        printf "${RED}󰤮 "
+        return 0
+    fi
+
+    addr=$(ip -4 -o addr show dev "$dev" scope global 2>/dev/null |
+        awk '{ print $4; exit }' | cut -d/ -f1)
+    oper=$(cat "/sys/class/net/$dev/operstate" 2>/dev/null)
+
+    if [ -e "/sys/class/net/$dev/wireless" ]; then
+        icon="󰤨 "
+    else
+        icon="󰈀 "
+    fi
+
+    if [ "$oper" = "down" ] || [ -z "$addr" ]; then
+        printf "${RED}󰤮 "
+    else
+        printf "${CYAN}%s" "$icon"
+    fi
+}
+
+show() {
     dev=${NETWORK_DEV:-$(detect_dev)}
-    case "$2" in
+    case "$1" in
         nm)
             echo "=== NetworkManager ==="
             nmcli general 2>/dev/null
@@ -116,54 +138,72 @@ if [ "$1" = "--show" ]; then
     fi
     printf '\n'
     exit 0
-fi
+}
 
-dev=$(detect_dev)
-# Jaga nama interface dari output ip tetap aman untuk dioper sebagai env.
-case "$dev" in
-    *[!A-Za-z0-9_.:-]*) dev="" ;;
-esac
+click() {
+    dev=$(detect_dev)
+    # Jaga nama interface dari output ip tetap aman untuk dioper sebagai env.
+    case "$dev" in
+        *[!A-Za-z0-9_.:-]*) dev="" ;;
+    esac
 
-nm_running=0
-if command -v nmcli >/dev/null 2>&1 &&
-   [ "$(nmcli -t -f RUNNING general 2>/dev/null)" = "yes" ]; then
-    nm_running=1
-fi
-[ "$nm_running" -eq 0 ] && pgrep -x NetworkManager >/dev/null 2>&1 && nm_running=1
+    nm_running=0
+    if command -v nmcli >/dev/null 2>&1 &&
+       [ "$(nmcli -t -f RUNNING general 2>/dev/null)" = "yes" ]; then
+        nm_running=1
+    fi
+    [ "$nm_running" -eq 0 ] && pgrep -x NetworkManager >/dev/null 2>&1 && nm_running=1
 
-dhcpcd_running=0
-pgrep -x dhcpcd >/dev/null 2>&1 && dhcpcd_running=1
+    dhcpcd_running=0
+    pgrep -x dhcpcd >/dev/null 2>&1 && dhcpcd_running=1
 
-if [ "$nm_running" -eq 1 ] && command -v nm-connection-editor >/dev/null 2>&1; then
+    if [ "$nm_running" -eq 1 ] && command -v nm-connection-editor >/dev/null 2>&1; then
+        [ -n "$NETWORK_CLICK_DRY_RUN" ] &&
+            { echo "DRY: nm-connection-editor (NetworkManager aktif)"; exit 0; }
+        exec nm-connection-editor >/dev/null 2>&1 &
+        exit 0
+    fi
+
+    if [ "$nm_running" -eq 1 ]; then
+        mode=nm
+    elif [ "$dhcpcd_running" -eq 1 ]; then
+        mode=dhcpcd
+    else
+        mode=generic
+    fi
+
     [ -n "$NETWORK_CLICK_DRY_RUN" ] &&
-        { echo "DRY: nm-connection-editor (NetworkManager aktif)"; exit 0; }
-    exec nm-connection-editor >/dev/null 2>&1 &
-    exit 0
-fi
+        { echo "DRY: terminal floating --show $mode (dev=${dev:-?})"; exit 0; }
 
-if [ "$nm_running" -eq 1 ]; then
-    mode=nm
-elif [ "$dhcpcd_running" -eq 1 ]; then
-    mode=dhcpcd
-else
-    mode=generic
-fi
+    NETWORK_DEV=$dev
+    export NETWORK_DEV
 
-[ -n "$NETWORK_CLICK_DRY_RUN" ] &&
-    { echo "DRY: terminal floating --show $mode (dev=${dev:-?})"; exit 0; }
+    if command -v st >/dev/null 2>&1; then
+        st -c network-info -T "Network Info" -e \
+            sh "$0" --show "$mode" \
+            >/dev/null 2>&1 &
+    elif command -v kitty >/dev/null 2>&1; then
+        kitty --config "$CONFIG_DIR/kitty/kitty.conf" \
+            --class network-info --title "Network Info" \
+            sh "$0" --show "$mode" \
+            >/dev/null 2>&1 &
+    elif command -v notify-send >/dev/null 2>&1; then
+        notify-send "Network Info" "dev: ${dev:-?} (mode: $mode)" >/dev/null 2>&1 &
+    fi
+}
 
-NETWORK_DEV=$dev
-export NETWORK_DEV
-
-if command -v st >/dev/null 2>&1; then
-    st -c network-info -T "Network Info" -e \
-        sh "$CONFIG_DIR/scripts/network-click.sh" --show "$mode" \
-        >/dev/null 2>&1 &
-elif command -v kitty >/dev/null 2>&1; then
-    kitty --config "$CONFIG_DIR/kitty/kitty.conf" \
-        --class network-info --title "Network Info" \
-        sh "$CONFIG_DIR/scripts/network-click.sh" --show "$mode" \
-        >/dev/null 2>&1 &
-elif command -v notify-send >/dev/null 2>&1; then
-    notify-send "Network Info" "dev: ${dev:-?} (mode: $mode)" >/dev/null 2>&1 &
-fi
+case "${1:-status}" in
+    status)
+        status
+        ;;
+    click)
+        click
+        ;;
+    --show)
+        show "$2"
+        ;;
+    *)
+        echo "usage: $0 [status|click|--show nm|dhcpcd|generic]" >&2
+        exit 1
+        ;;
+esac

@@ -104,7 +104,7 @@ void hbtransform(HbTransformData *data, XftFont *xfont, const Glyph *glyphs, int
 	for (rune_idx = 0, glyph_idx = start; glyph_idx < end; glyph_idx++, rune_idx++) {
 		hbrunebuffer.runes[rune_idx] = glyphs[glyph_idx].u;
 		mode = glyphs[glyph_idx].mode;
-		if (mode & ATTR_WDUMMY)
+		if (mode & ATTR_WDUMMY || mode & ATTR_IMAGE)
 			hbrunebuffer.runes[rune_idx] = 0x0020;
 	}
 	hb_buffer_add_codepoints(buffer, hbrunebuffer.runes, length, 0, length);

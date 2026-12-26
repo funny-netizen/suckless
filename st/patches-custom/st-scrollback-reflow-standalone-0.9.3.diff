@@ -274,6 +274,7 @@ index e55e7b3..3b0803f 100644
 +			for (j = 0; j < col; j++) {
 +				nl[j].fg = defaultfg;
 +				nl[j].bg = defaultbg;
++				nl[j].decor = DECOR_DEFAULT_COLOR;
 +				nl[j].mode = 0;
 +				nl[j].u = ' ';
 +			}

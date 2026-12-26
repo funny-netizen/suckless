@@ -18,13 +18,13 @@ static const struct arg args[] = {
 	/* function    format                                                    argument */
 	{ cpu_perc,    "^c" C_PURPLE "^\003CPU %s%%\003 ", NULL },
 	{ ram_perc,    "^c" C_BLUE "^\004MEM %s%%\004 ^c" C_COMMENT "^│ ", NULL },
-	{ run_command, "%s", "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/gpu-status.sh\"" },
+	{ run_command, "%s", "exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/slstatus-monitor.sh\"" },
 	{ run_command, "^c" C_YELLOW "^\001%s\001 ^c" C_COMMENT "^│ ",
-		"exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume-status.sh\"" },
+		"exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/slstatus-volume.sh\"" },
 	{ datetime,    "^c" C_FG_DIM "^\007📅 %s\007 ", "%a, %-d" },
 	{ datetime,    "^c" C_FG "^🕐 %s ^c" C_COMMENT "^│ ", "%-l:%M %p" },
 	{ run_command, "\002%s\002",
-		"exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/network-status.sh\"" },
+		"exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/slstatus-network.sh\"" },
 };
 
 /* Plain fallback (activate if status2d/statuscmd are removed from dwm):

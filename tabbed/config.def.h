@@ -23,7 +23,7 @@ static       Bool urgentswitch  = False;
  * then the current position is changed + newposition. If npisrelative
  * is False, then newposition is an absolute position.
  */
-static int  newposition   = 0;
+static int  newposition   = -1; /* append new tab at the end */
 static Bool npisrelative  = False;
 
 #define SETPROP(p) { \
@@ -48,8 +48,8 @@ static const Key keys[] = {
 	{ MODKEY|ShiftMask,     XK_h,      rotate,      { .i = -1 } },
 	{ MODKEY|ShiftMask,     XK_j,      movetab,     { .i = -1 } },
 	{ MODKEY|ShiftMask,     XK_k,      movetab,     { .i = +1 } },
-	{ MODKEY,               XK_Tab,    rotate,      { .i = +1 } }, /* next tab (cycles) */
-	{ MODKEY|ShiftMask,     XK_Tab,    rotate,      { .i = -1 } }, /* previous tab */
+	{ MODKEY|ShiftMask,     XK_Right,  rotate,      { .i = +1 } }, /* next tab (cycles) */
+	{ MODKEY|ShiftMask,     XK_Left,   rotate,      { .i = -1 } }, /* previous tab */
 
 	{ MODKEY,               XK_grave,  spawn,       SETPROP("_TABBED_SELECT_TAB") },
 	{ MODKEY,               XK_1,      move,        { .i = 0 } },

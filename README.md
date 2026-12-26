@@ -16,7 +16,7 @@ directories hold the reference diffs already applied to each project.
 
 | Directory | Contents |
 |-----------|----------|
-| `dwm/` | Dynamic window manager. Applied patches include vanitygaps, cfacts, attachaside, barpadding, hide_vacant_tags, focusadjacenttag, alwayscenter, systray, statuscmd and autostart; local additions add directional window moves (`movedir`), floating rules with top-right gaps, clickable status sections with `^c#RRGGBB^` colors, and runtime `tabbed-st` launching. `vanitygaps.c` is `#include`d by `dwm/config.h`. |
+| `dwm/` | Dynamic window manager. Applied patches include vanitygaps, cfacts, attachaside, barpadding, hide_vacant_tags, focusadjacenttag, alwayscenter, systray, statuscmd and autostart; local additions add directional window moves (`movedir`), floating rules with top-right gaps, clickable status sections with `^c#RRGGBB^` colors, and runtime keybindings/rules. `vanitygaps.c` is `#include`d by `dwm/config.h`. |
 | `st/` | Simple terminal. Patches/applied features: scrollback (1000 lines), boxdraw, alpha (`0.8`), anysize, lesscases (cursor shapes), bold-is-not-bright, ctrl-word-delete, blinking-cursor-fix and HarfBuzz ligatures (`hb.c`). |
 | `dmenu/` | Dynamic menu. Patches: fuzzy matching (default on), highlight, case-insensitive, mouse support, floating bar padding, numbers. |
 | `slstatus/` | Status bar feeding dwm: CPU, MEM, GPU/VRAM, volume, date, clock and network, with color codes and click markers. |
@@ -26,7 +26,7 @@ directories hold the reference diffs already applied to each project.
 | `dunst/` | Notification daemon config `dunstrc` (dunst ≥1.13 syntax; Tokyo Night palette; `progress_bar` for `int:value` volume hints; icon theme `candy-icons-master` + hicolor) and `reload` restart script. |
 | `picom/` | Compositor config (`picom.conf`, v13): glx, vsync, blur, shadows, rounded corners, inactive-window opacity/dim and open/close/tag animations. |
 | `themes/` | Shared palette. `current.h` includes `tokyonight-purple-dark.h` (Tokyo Night Purple Dark, Storm palette + purple accent); `tokyonight-pastel.h` is kept as an alternative. Included by `dwm`, `st`, `dmenu`, `tabbed` and `slstatus`. |
-| `scripts/` | `autostart.sh` (run by dwm), `tabbed-st.sh`, `gpu-status.sh`, `network-status.sh`, `volume-status.sh`, `volume.sh`, `volume-pamixer.sh`, click handlers (`calendar-click.sh`, `network-click.sh`, `monitor-click.sh`). |
+| `scripts/` | `autostart.sh` (run by dwm), runtime configs (`keys`, `rules`, `statusclick`), media-key OSD (`volume.sh`), and one script per slstatus section: `slstatus-volume.sh`, `slstatus-network.sh`, `slstatus-monitor.sh`, `slstatus-calendar.sh`. |
 | `install.sh` | Build and install only projects whose sources changed, plus the dwm X session entry. |
 
 ## Requirements
@@ -89,10 +89,11 @@ Start dwm from a display manager via the installed session entry, or put
 |----------|--------|
 | `Super+Return` | Launch kitty (`kitty/kitty.conf`) |
 | `Super+Shift+Return` | Launch st |
-| `Super+Ctrl+Return` | Launch tabbed st (`scripts/tabbed-st.sh`) |
+| `Super+Ctrl+Return` | Launch tabbed st (`tabbed -c -n st st -w`) |
 | `Super+d` | dmenu (`dmenu_run`) |
 | `Super+e` | Thunar |
 | `Super+q` / `Super+Shift+q` | Close window / quit dwm |
+| `Super+Ctrl+r` | Reload runtime keybindings (`scripts/keys`) |
 | `Super+b` | Toggle bar |
 | `Super+1..9` | View tag |
 | `Super+Shift+1..9` | Move window to tag and follow |
@@ -110,7 +111,8 @@ Start dwm from a display manager via the installed session entry, or put
 | `Super+comma` / `Super+period` | Focus previous / next monitor |
 | `Super+Shift+comma` / `Super+Shift+period` | Send window to previous / next monitor |
 | Volume / mute keys | `scripts/volume.sh` (dunst OSD) |
-| `Print` / `Super+Print` | `flameshot gui` to `~/Pictures/Screenshots/` / plain |
+| `Print` | `flameshot gui` (interactive screenshot) |
+| `Super+Print` | Full-screen screenshot to `~/Pictures/Screenshots/` |
 
 Layout symbol clicks: Button1 cycles forward, Button2 cycles backward, Button3
 resets to tile. Active tag uses the theme accent.
@@ -136,15 +138,15 @@ boundaries by terminal design.
 
 ### tabbed (st tabs)
 
-`tabbed` grabs keys with `MODKEY = ControlMask`. The launcher
-`scripts/tabbed-st.sh` runs `tabbed -c -n st st -w`, so `Ctrl+Shift+Return`
+`tabbed` grabs keys with `MODKEY = ControlMask`. `Super+Ctrl+Return` in
+`scripts/keys` runs `tabbed -c -n st st -w`, so `Ctrl+Shift+Return`
 also opens a new tab, and the tab bar appears only with two or more tabs.
 
 | Key | Action |
 |-----|--------|
 | `Ctrl+Shift+Return` / `Ctrl+Shift+T` | New st tab (inherits active tab cwd) |
 | `Ctrl+Shift+W` / `Ctrl+q` | Close active tab (closes tabbed on last tab) |
-| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab, wrapping around |
+| `Ctrl+Shift+Right` / `Left` | Next / previous tab, wrapping around |
 | `Ctrl+1..9`, `Ctrl+0` | Select tab 1..10 |
 | `Ctrl+Shift+h` / `l` | Rotate tabs backward / forward |
 | `Ctrl+Shift+j` / `k` | Move active tab left / right |
@@ -154,7 +156,7 @@ also opens a new tab, and the tab bar appears only with two or more tabs.
 | `F11` | Toggle fullscreen |
 
 Mouse on the tab bar: left click selects, middle click closes, scroll wheel
-rotates. New tabs are inserted leftmost (`newposition = 0`); drag reorders tabs.
+rotates. New tabs are appended at the end (`newposition = -1`); drag reorders tabs.
 
 ### Statusbar
 
@@ -163,23 +165,25 @@ rotates. New tabs are inserted leftmost (`newposition = 0`); drag reorders tabs.
 
 | Section | Module | Left click |
 |---------|--------|------------|
-| 1 | Volume | `pavucontrol -t 3` |
-| 2 | Network | `scripts/network-click.sh` |
-| 3-4 | CPU / MEM | `scripts/monitor-click.sh htop` |
-| 5-6 | GPU / VRAM | `scripts/monitor-click.sh nvtop` |
-| 7 | Date | `scripts/calendar-click.sh` |
+| 1 | Volume | `scripts/slstatus-volume.sh click` (`pavucontrol-qt` / `pavucontrol`) |
+| 2 | Network | `scripts/slstatus-network.sh click` |
+| 3-4 | CPU / MEM | `scripts/slstatus-monitor.sh click htop` |
+| 5-6 | GPU / VRAM | `scripts/slstatus-monitor.sh click nvtop` |
+| 7 | Date | `scripts/slstatus-calendar.sh click` |
 
-- `network-click.sh` opens the NetworkManager GUI when NetworkManager is
-  active and `nm-connection-editor` exists; otherwise it opens a floating st
-  terminal (`class network-info`) with a one-screen summary (`q` quits).
-- `monitor-click.sh` opens floating st terminals for `htop` (`htop/htoprc`) or
-  `nvtop` (`nvtop/interface.ini`).
-- `calendar-click.sh` opens a floating st `cal` popup (`q` quits).
+- `slstatus-volume.sh` prints the volume status (`pactl`) and opens
+  `pavucontrol-qt` (fallback `pavucontrol`) on click.
+- `slstatus-network.sh` prints the network icon; click opens the NetworkManager
+  GUI when NetworkManager is active and `nm-connection-editor` exists;
+  otherwise it opens a floating st terminal (`class network-info`) with a
+  one-screen summary (`q` quits).
+- `slstatus-monitor.sh` prints GPU/VRAM (single `nvidia-smi` query per refresh)
+  and opens floating st terminals for `htop` (`htop/htoprc`) or `nvtop`
+  (`nvtop/interface.ini`) on click. CPU/MEM numbers stay native slstatus.
+- `slstatus-calendar.sh` opens a floating st `cal` popup (`q` quits).
 - `calendar` and `network-info` float at the top-right with 15 px gaps;
   `htop`/`nvtop` float centered. `kitty` is used only as a fallback when `st`
   is missing.
-- GPU/VRAM uses a single `nvidia-smi` query per refresh via
-  `scripts/gpu-status.sh`.
 
 ### Notifications and configs
 
@@ -209,7 +213,7 @@ patches are kept in `patches/`.
 | `fuzzy` | `dmenu/config.h` | `1` | Fuzzy matching enabled. |
 | `MODKEY` | `dwm/config.h` | `Mod4Mask` | Super key for dwm. |
 | `MODKEY` | `tabbed/config.h` | `ControlMask` | Ctrl for tabbed shortcuts. |
-| `newposition` | `tabbed/config.h` | `0` | New tab index (0 = leftmost). |
+| `newposition` | `tabbed/config.h` | `-1` | New tab position (-1 = last/rightmost). |
 | `separator` | `tabbed/config.h` | `4` | Gap between tabs in px. |
 | `interval` | `slstatus/config.h` | `1000` | Status refresh interval in ms. |
 | `gappih`/`gappiv`/`gappoh`/`gappov` | `dwm/config.h` | `15` | Inner/outer gaps. |

@@ -1,16 +1,15 @@
---- a/st/config.h
-+++ b/st/config.h
-@@ -5,6 +5,9 @@
-  *
+--- a/config.def.h
++++ b/config.def.h
+@@ -6,6 +6,8 @@
   * font: see http://freedesktop.org/software/fontconfig/fontconfig-user.html
   */
-+
+ 
 +#include "../themes/current.h"
 +
  static char *font = "JetBrainsMono Nerd Font:size=19:antialias=true:autohint=true";
  static int borderpx = 0;
  
-@@ -104,32 +107,32 @@
+@@ -113,32 +115,32 @@
  /* Terminal colors (16 first used in escape sequence) */
  static const char *colorname[] = {
  	/* 8 normal colors (Tokyo Night Purple Dark) */
@@ -63,19 +62,18 @@
  };
  
  
---- a/st/config.def.h
-+++ b/st/config.def.h
-@@ -5,6 +5,9 @@
-  *
+--- a/config.h
++++ b/config.h
+@@ -6,6 +6,8 @@
   * font: see http://freedesktop.org/software/fontconfig/fontconfig-user.html
   */
-+
+ 
 +#include "../themes/current.h"
 +
  static char *font = "JetBrainsMono Nerd Font:size=19:antialias=true:autohint=true";
  static int borderpx = 0;
  
-@@ -104,32 +107,32 @@
+@@ -113,32 +115,32 @@
  /* Terminal colors (16 first used in escape sequence) */
  static const char *colorname[] = {
  	/* 8 normal colors (Tokyo Night Purple Dark) */

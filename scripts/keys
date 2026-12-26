@@ -22,14 +22,15 @@
 Super                     d            spawn     dmenu_run -m 0
 Super                     Return       spawn     exec kitty --config "${XDG_CONFIG_HOME:-$HOME/.config}/suckless/kitty/kitty.conf"
 Super+Shift               Return       spawn     st
-Super+Control             Return       spawn     exec "${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/tabbed-st.sh"
+# -c: tabbed ikut tutup saat tab terakhir ditutup; -n st: WM_CLASS = st (rule dwm untuk st berlaku)
+Super+Control             Return       spawn     exec tabbed -c -n st st -w
 Super                     e            spawn     Thunar
 
 # window / wm control
 Super                     q            killclient
 Super+Shift               q            quit
-Super                     b            togglebar
-Super                     Tab          view      prev
+Super+Shift               b            togglebar
+#Super                    Tab          view      prev
 Super+Shift               l            cyclelayout +1
 Super                     space        togglefloating
 Super                     f            togglefullscr
@@ -88,8 +89,8 @@ Super+Control             Left         viewtoleft
 Super+Control             Right        viewtoright
 
 # layout / master factor / stacks (layouts: 0 tile, 1 dwindle, 2 spiral, 3 floating, 4 monocle)
-Super                     r            setlayout 2
-Super+Shift               r            setlayout 1
+# Super                   r            setlayout 2
+# Super+Shift             r            setlayout 1
 Super+Alt                 Left         setmfact  -0.05
 Super+Alt                 Right        setmfact  +0.05
 Super                     j            focusstack +1
@@ -100,14 +101,14 @@ Super                     o            incnmaster -1
 # Super+Alt               Down         setcfact  -0.10   # phase 3 (cfacts)
 
 # vanitygaps
-Super+Alt                 h            incrgaps  +1
-Super+Alt                 l            incrgaps  -1
-Super+Alt+Shift           h            incrogaps +1
-Super+Alt+Shift           l            incrogaps -1
-Super+Alt+Control         h            incrigaps +1
-Super+Alt+Control         l            incrigaps -1
-Super+Alt                 0            togglegaps
-Super+Alt+Shift           0            defaultgaps
+Super+Alt                 h            incrgaps  +5
+Super+Alt                 l            incrgaps  -5
+Super+Alt+Shift           h            incrogaps +5
+Super+Alt+Shift           l            incrogaps -5
+Super+Alt+Control         h            incrigaps +5
+Super+Alt+Control         l            incrigaps -5
+Super+Alt                 b            togglegaps
+Super+Alt+Control         b            defaultgaps
 
 # directional focus/move (focusdir + movedir)
 Super                     Left         focusdir  0
@@ -123,5 +124,5 @@ Super+Shift               Down         movedir   3
 none                      XF86AudioRaiseVolume spawn exec "${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume.sh" up
 none                      XF86AudioLowerVolume spawn exec "${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume.sh" down
 none                      XF86AudioMute        spawn exec "${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/volume.sh" mute
-none                      Print                spawn flameshot gui --path ~/Pictures/Screenshots/
-Super                     Print                spawn flameshot gui
+none                      Print                spawn flameshot gui
+Super                     Print                spawn exec flameshot full -p ~/Pictures/Screenshots/
