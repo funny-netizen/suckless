@@ -8,8 +8,21 @@
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/suckless"
 
 show() {
-    cal
-    printf '\nPress q to quit... '
+    width=${CAL_WIDTH:-26}
+    case "$width" in ''|*[!0-9]*) width=26 ;; esac
+    printf '\n'
+    cal --color=always | awk -v w="$width" '
+        function vislen(s) { gsub(/\033\[[0-9;]*m/, "", s); return length(s) }
+        { line[NR] = $0; n = vislen($0); if (n > max) max = n }
+        END {
+            pad = int((w - max) / 2)
+            if (pad < 0) pad = 0
+            for (i = 1; i <= NR; i++) printf "%*s%s\n", pad, "", line[i]
+        }'
+    footer='Press q to quit... '
+    fpad=$(( (width - ${#footer}) / 2 ))
+    [ "$fpad" -lt 0 ] && fpad=0
+    printf '\n%*s%s' "$fpad" "" "$footer"
     if [ -t 0 ]; then
         saved=$(stty -g)
         stty -echo -icanon min 1 2>/dev/null

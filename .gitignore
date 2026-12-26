@@ -16,6 +16,9 @@ tabbed/xembed
 # Agent instructions (local only, not pushed)
 AGENTS.md
 
+# graphify knowledge graph (local output, regenerated)
+graphify-out/
+
 # Editor / OS noise
 .DS_Store
 *.swp

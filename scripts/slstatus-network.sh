@@ -47,6 +47,10 @@ status() {
 
 show() {
     dev=${NETWORK_DEV:-$(detect_dev)}
+    width=${NETWORK_WIDTH:-40}
+    case "$width" in ''|*[!0-9]*) width=40 ;; esac
+
+    body=$(
     case "$1" in
         nm)
             echo "=== NetworkManager ==="
@@ -58,6 +62,7 @@ show() {
             ;;
         dhcpcd)
             # Ringkasan satu layar, tanpa sudo: sisa lease dari valid_lft kernel.
+            printf '\n'
             if [ -z "$dev" ]; then
                 echo "No active interface."
             else
@@ -68,10 +73,20 @@ show() {
                     awk '{ for (i = 1; i <= NF; i++) if ($i == "valid_lft") { v = $(i + 1); sub(/sec$/, "", v); print v; exit } }')
                 addr6=$(ip -o -6 addr show dev "$dev" scope global 2>/dev/null |
                     awk '{ for (i = 1; i <= NF; i++) if ($i == "inet6") { print $(i + 1); exit } }')
+                prefix6=$addr6
+                if [ -n "$addr6" ] && command -v python3 >/dev/null 2>&1; then
+                    prefix6=$(python3 - "$addr6" 2>/dev/null <<'EOF'
+import sys, ipaddress
+try:
+    i = ipaddress.IPv6Interface(sys.argv[1])
+    print(f"{i.network.network_address.compressed}/{i.network.prefixlen}")
+except Exception:
+    print(sys.argv[1])
+EOF
+)
+                fi
                 gw=$(ip -4 route show default dev "$dev" 2>/dev/null |
                     awk '{ for (i = 1; i <= NF; i++) if ($i == "via") { print $(i + 1); exit } }')
-                dns=$(grep '^nameserver' /etc/resolv.conf 2>/dev/null |
-                    awk '{ printf "%s%s", sep, $2; sep = ", " }')
                 mac=$(cat "/sys/class/net/$dev/address" 2>/dev/null)
                 spd=$(cat "/sys/class/net/$dev/speed" 2>/dev/null)
 
@@ -104,9 +119,14 @@ show() {
                 printf '  \033[1m%s (%s) · DHCP\033[0m\n' "$dev" \
                     "$(printf %s "$oper" | tr '[:lower:]' '[:upper:]')"
                 printf '  %-8s%s\n' IP "${addr4:--}"
-                [ -n "$addr6" ] && printf '  %-8s%s\n' IPv6 "$addr6"
+                [ -n "$prefix6" ] && printf '  %-8s%s\n' IPv6 "$prefix6"
                 printf '  %-8s%s\n' Gateway "${gw:--}"
-                [ -n "$dns" ] && printf '  %-8s%s\n' DNS "$dns"
+                if grep -q '^nameserver' /etc/resolv.conf 2>/dev/null; then
+                    awk '/^nameserver/ {
+                        if (!d) { printf "  %-8s%s\n", "DNS", $2; d = 1 }
+                        else printf "          %s\n", $2
+                    }' /etc/resolv.conf
+                fi
                 printf '  %-8s%s\n' Lease "$lease"
                 [ -n "$mac" ] && [ "$mac" != '00:00:00:00:00:00' ] &&
                     printf '  %-8s%s\n' MAC "$mac"
@@ -122,9 +142,21 @@ show() {
             grep '^nameserver' /etc/resolv.conf 2>/dev/null
             ;;
     esac
+    )
+
+    # Center the block in the window (ANSI aware); footer aligns to block.
+    pad=$(printf '%s\n' "$body" | awk -v w="$width" '
+        function vislen(s) { gsub(/\033\[[0-9;]*m/, "", s); return length(s) }
+        { n = vislen($0); if (n > max) max = n }
+        END { p = int((w - max) / 2); if (p < 0) p = 0; print p }')
+    printf '%s\n' "$body" | awk -v p="$pad" '
+        { if ($0 == "") printf "\n"; else printf "%*s%s\n", p, "", $0 }'
+
     # English footer; q quits without Enter, falling back to a line read
     # when stdin is not a terminal.
-    printf '\nPress q to quit... '
+    nl='\n'
+    [ "$1" = dhcpcd ] && nl=''
+    printf "${nl}%*s%s" "$pad" "" "  Press q to quit... "
     if [ -t 0 ]; then
         saved=$(stty -g)
         stty -echo -icanon min 1 2>/dev/null
@@ -179,12 +211,13 @@ click() {
     export NETWORK_DEV
 
     if command -v st >/dev/null 2>&1; then
-        st -c network-info -T "Network Info" -e \
+        st -c network-info -T "Network Info" -g 40x14 -e \
             sh "$0" --show "$mode" \
             >/dev/null 2>&1 &
     elif command -v kitty >/dev/null 2>&1; then
         kitty --config "$CONFIG_DIR/kitty/kitty.conf" \
             --class network-info --title "Network Info" \
+            --geometry=40x14 \
             sh "$0" --show "$mode" \
             >/dev/null 2>&1 &
     elif command -v notify-send >/dev/null 2>&1; then
