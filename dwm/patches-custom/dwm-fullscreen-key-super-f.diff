@@ -7,4 +7,4 @@
 +Super                     f            togglefullscr
  Super+Shift               f            togglefullscr
  Super                     F5           xrdb
- Super+Control             r            reloadkeys
+ Super+Shift               r            reloadkeys

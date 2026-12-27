@@ -380,7 +380,7 @@ static Colormap cmap;
 /* compile-time check if all tags fit into an unsigned int bit array. */
 struct NumTags { char limitexceeded[LENGTH(tags) > 31 ? -1 : 1]; };
 
-/* runtime keybindings, loaded from ~/Projects/suckless/scripts/keys */
+/* runtime keybindings, loaded from ~/Projects/suckless/scripts/keybinds */
 #define MAXRUNTIMEKEYS 512
 #define MAXRUNTIMECMDS 256
 typedef struct {
@@ -1739,7 +1739,7 @@ loadkeys(void)
 	nruntimekeys = 0;
 
 	if (!(home = getenv("HOME"))
-	|| snprintf(path, sizeof path, "%s/Projects/suckless/scripts/keys", home) >= (int)sizeof path
+	|| snprintf(path, sizeof path, "%s/Projects/suckless/scripts/keybinds", home) >= (int)sizeof path
 	|| !(f = fopen(path, "r"))) {
 		fprintf(stderr, "dwm: keys: cannot open %s, using defaults\n", path);
 		loaddefaultkeys();
@@ -1812,9 +1812,15 @@ loadkeys(void)
 void
 reloadkeys(const Arg *arg)
 {
+	static const char *notify[] = {
+		"notify-send", "-a", "dwm", "Keybindings reloaded",
+		"scripts/keybinds", NULL
+	};
+	Arg notifyarg = { .v = notify };
 	(void)arg;
 	loadkeys();
 	grabkeys();
+	spawn(&notifyarg);
 }
 
 void

@@ -1,14 +1,29 @@
 # Runtime window rules for dwm (loaded on window creation; edit without recompiling).
 # Location: ~/Projects/suckless/scripts/rules
-# Format:   class|instance|title|tag|floating|monitor|rightgap|topgap
-#   class/instance/title : case-sensitive substring of WM_CLASS / WM_NAME; "*" matches any
-#   tag                  : 1..9 to assign that tag (0 keeps compile-time/default tag)
+#
+# Format: class|instance|title|tag|floating|monitor|rightgap|topgap
+#   class/instance/title : case-sensitive substring of WM_CLASS / WM_NAME;
+#                          "*" matches any (max 63 characters)
+#   tag                  : 1..9 = assign tag (see mapping below), 0 = keep default
 #   floating             : 1 = floating, 0 = tiled
 #   monitor              : -1 = any, 0..N = monitor index
-#   rightgap/topgap      : optional; >0 places floating window top-right of
-#                          workarea (below bar) with that gap, 0 = centered
-# Lines starting with # or blank lines are ignored. Last matching tag/floating/monitor wins.
+#   rightgap/topgap      : optional; >0 places a floating window top-right of
+#                          the workarea (below the bar) with that gap;
+#                          omitted or 0 = centered
+#
+# Notes:
+#   - Comments must start with "#" in column 1; empty lines must be truly empty.
+#   - Never add inline comments to a rule line (8-field lines would be skipped).
+#   - Do not pad class/instance/title with spaces; matching is case-sensitive
+#     substring, so case variants (firefox/Firefox) are listed separately.
+#   - All matching lines apply in order; later matches override earlier
+#     tag/floating/monitor values. Put specific exceptions below general rules.
+#   - Tags: 1一  2二  3三  4四  5五  6六  7七  8八  9九
+#   - Validate after editing: scripts/cheatsheet.py --check
 # Derived from the old deployment's config.h rules.
+
+# Floating dialogs & tools (centered)
+# ---------------------------------------------------------------------------
 Yad|*|*|0|1|-1
 mpv|*|*|0|1|-1
 Viewnior|*|*|0|1|-1
@@ -18,12 +33,6 @@ Prism|*|*|0|1|-1
 galculator|*|*|0|1|-1
 Galculator|*|*|0|1|-1
 pavucontrol|*|*|0|1|-1
-network-info|*|*|0|1|-1|15|15
-*|network-info|*|0|1|-1|15|15
-htop|*|*|0|1|-1
-nvtop|*|*|0|1|-1
-calendar|*|*|0|1|-1|15|15
-*|calendar|*|0|1|-1|15|15
 qt5ct|*|*|0|1|-1
 qt6ct|*|*|0|1|-1
 Kvantum Manager|*|*|0|1|-1
@@ -38,8 +47,29 @@ Simple-scan|*|*|0|1|-1
 Xfburn|*|*|0|1|-1
 alsamixer|*|*|0|1|-1
 System-config-printer.py|*|*|0|1|-1
+
+# Floating monitor & cheatsheet popups (centered)
+# ---------------------------------------------------------------------------
+htop|*|*|0|1|-1
+nvtop|*|*|0|1|-1
+cheatsheet|*|*|0|1|-1
+*|cheatsheet|*|0|1|-1
+
+# Top-right popups: 15px gap from workarea edge
+# Match both by class (first line) and instance (second line).
+# ---------------------------------------------------------------------------
+network-info|*|*|0|1|-1|15|15
+*|network-info|*|0|1|-1|15|15
+calendar|*|*|0|1|-1|15|15
+*|calendar|*|0|1|-1|15|15
+
+# Tiled applications by tag
+
+# Tag 1 (一) — terminals
 kitty|*|*|1|0|-1
 st-256color|*|*|1|0|-1
+
+# Tag 2 (二) — browsers (case-sensitive class variants)
 firefox|*|*|2|0|-1
 Firefox|*|*|2|0|-1
 firedragon|*|*|2|0|-1
@@ -48,7 +78,11 @@ helium|*|*|2|0|-1
 Helium|*|*|2|0|-1
 librewolf|*|*|2|0|-1
 LibreWolf|*|*|2|0|-1
+
+# Tag 3 (三) — file manager
 Thunar|*|*|3|0|-1
+
+# Tag 4 (四) — productivity / office
 thunderbird|*|*|4|0|-1
 Thunderbird|*|*|4|0|-1
 geany|*|*|4|0|-1
@@ -56,11 +90,17 @@ Geany|*|*|4|0|-1
 onlyoffice|*|*|4|0|-1
 Onlyoffice|*|*|4|0|-1
 ai.storyteller.wordcraft|*|*|4|0|-1
+
+# Tag 5 (五) — messaging
 TelegramDesktop|*|*|5|0|-1
+
+# Tag 6 (六) — port launchers & emulators
 spartanport|*|*|6|0|-1
 bbport_launcher.py|*|*|6|0|-1
 Cemu|*|*|6|0|-1
 Ryujinx|*|*|6|0|-1
+
+# Tag 7 (七) — game launchers
 steam|*|*|7|0|-1
 Steam|*|*|7|0|-1
 epicgameslauncher|*|*|7|0|-1
@@ -68,11 +108,16 @@ EpicGamesLauncher|*|*|7|0|-1
 net.lutris.Lutris|*|*|7|0|-1
 heroic|*|*|7|0|-1
 Heroic|*|*|7|0|-1
+
+# Tag 8 (八) — subtitle editor
 SubtitleEdit|*|*|8|0|-1
+
+# Tag 9 (九) — notes, AI tools & OBS
 md.obsidian.Obsidian|*|*|9|0|-1
 lm studio|*|*|9|0|-1
 LM Studio|*|*|9|0|-1
 ai.elementlabs.bionic|*|*|9|0|-1
 Strata-desktop|*|*|9|0|-1
 ai.opencode.desktop|*|*|9|0|-1
+# OBS: match window title "OBS" rather than class
 obs|*|OBS|9|0|-1

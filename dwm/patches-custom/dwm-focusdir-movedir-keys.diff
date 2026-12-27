@@ -18,7 +18,7 @@
  #               view/tag/tagview/toggleview/toggletag -> 1..9, all (~0), prev (0);
  #               setmfact -> float; focusstack/incnmaster/cyclelayout/focusmon/tagmon
  #               and *gaps -> integer; setlayout -> layouts index or symbol.
- # Reload after editing: Super+Ctrl+r (or restart dwm).
+ # Reload after editing: Super+Shift+r (or restart dwm).
 -# Derived from the old deployment's config.h keys; Phase 3 functions (focusdir,
 -# movedir, setcfact, tagtoleft/right) are commented out until those patches
 -# are installed.

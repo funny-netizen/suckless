@@ -34,8 +34,8 @@
 -static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", normbgcolor, "-nf", normfgcolor, "-sb", selbordercolor, "-sf", selfgcolor, NULL };
 +static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", normbgcolor, "-nf", normfgcolor, "-sb", selbgcolor, "-sf", selfgcolor, NULL };
  
- /* Keybindings are loaded at runtime from ~/Projects/suckless/scripts/keys.
-  * Edit that file and press Mod4+Ctrl+r (or restart dwm) to apply changes
+ /* Keybindings are loaded at runtime from ~/Projects/suckless/scripts/keybinds.
+  * Edit that file and press Mod4+Shift+r (or restart dwm) to apply changes
 --- a/dwm/config.def.h
 +++ b/dwm/config.def.h
 @@ -1,5 +1,7 @@
@@ -72,5 +72,5 @@
 -static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", normbgcolor, "-nf", normfgcolor, "-sb", selbordercolor, "-sf", selfgcolor, NULL };
 +static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", normbgcolor, "-nf", normfgcolor, "-sb", selbgcolor, "-sf", selfgcolor, NULL };
  
- /* Keybindings are loaded at runtime from ~/Projects/suckless/scripts/keys.
-  * Edit that file and press Mod4+Ctrl+r (or restart dwm) to apply changes
+ /* Keybindings are loaded at runtime from ~/Projects/suckless/scripts/keybinds.
+  * Edit that file and press Mod4+Shift+r (or restart dwm) to apply changes

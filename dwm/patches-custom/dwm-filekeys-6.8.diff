@@ -71,8 +71,8 @@
 -	TAGKEYS(                        XK_9,                      8)
 -	{ MODKEY|ShiftMask,             XK_q,      quit,           {0} },
 -};
-+/* Keybindings are loaded at runtime from ~/Projects/suckless/scripts/keys.
-+ * Edit that file and press Mod4+Ctrl+r (or restart dwm) to apply changes
++/* Keybindings are loaded at runtime from ~/Projects/suckless/scripts/keybinds.
++ * Edit that file and press Mod4+Shift+r (or restart dwm) to apply changes
 + * without recompiling. See loadkeys() in dwm.c for the file format. */
  
  /* button definitions */
@@ -131,7 +131,7 @@
  /* compile-time check if all tags fit into an unsigned int bit array. */
  struct NumTags { char limitexceeded[LENGTH(tags) > 31 ? -1 : 1]; };
  
-+/* runtime keybindings, loaded from ~/Projects/suckless/scripts/keys */
++/* runtime keybindings, loaded from ~/Projects/suckless/scripts/keybinds */
 +#define MAXRUNTIMEKEYS 512
 +#define MAXRUNTIMECMDS 256
 +typedef struct {
@@ -149,7 +149,7 @@
  /* function implementations */
  void
  applyrules(Client *c)
-@@ -1065,12 +1086,302 @@
+@@ -1065,12 +1086,308 @@
  	}
  }
  
@@ -356,7 +356,7 @@
 +	nruntimekeys = 0;
 +
 +	if (!(home = getenv("HOME"))
-+	|| snprintf(path, sizeof path, "%s/Projects/suckless/scripts/keys", home) >= (int)sizeof path
++	|| snprintf(path, sizeof path, "%s/Projects/suckless/scripts/keybinds", home) >= (int)sizeof path
 +	|| !(f = fopen(path, "r"))) {
 +		fprintf(stderr, "dwm: keys: cannot open %s, using defaults\n", path);
 +		loaddefaultkeys();
@@ -429,9 +429,15 @@
 +void
 +reloadkeys(const Arg *arg)
 +{
++	static const char *notify[] = {
++		"notify-send", "-a", "dwm", "Keybindings reloaded",
++		"scripts/keybinds", NULL
++	};
++	Arg notifyarg = { .v = notify };
 +	(void)arg;
 +	loadkeys();
 +	grabkeys();
++	spawn(&notifyarg);
 +}
 +
 +void
@@ -453,7 +459,7 @@
  		unsigned int modifiers[] = { 0, LockMask, numlockmask, numlockmask|LockMask };
  		int start, end, skip;
  		KeySym *syms;
-@@ -1081,12 +1392,12 @@
+@@ -1081,12 +1398,12 @@
  		if (!syms)
  			return;
  		for (k = start; k <= end; k++)
@@ -469,7 +475,7 @@
  							 root, True,
  							 GrabModeAsync, GrabModeAsync);
  		XFree(syms);
-@@ -1115,17 +1426,17 @@
+@@ -1115,17 +1432,17 @@
  void
  keypress(XEvent *e)
  {
@@ -493,7 +499,7 @@
  }
  
  void
-@@ -1991,6 +2302,13 @@
+@@ -1991,6 +2308,13 @@
  }
  
  void
@@ -507,7 +513,7 @@
  tile(Monitor *m)
  {
  	unsigned int i, n, h, r, oe = enablegaps, ie = enablegaps, mw, my, ty;
-@@ -2480,6 +2798,7 @@
+@@ -2480,6 +2804,7 @@
  	checkotherwm();
  	XrmInitialize();
  	loadxrdb();
