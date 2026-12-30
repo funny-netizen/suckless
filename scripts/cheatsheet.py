@@ -160,6 +160,7 @@ STATUS_GROUPS = {
     5: "GPU / VRAM",
     6: "GPU / VRAM",
     7: "Calendar",
+    8: "Clock",
 }
 
 
@@ -601,6 +602,8 @@ def parse_status_clicks() -> list[Row]:
             action = "Open nvtop"
         elif "slstatus-calendar.sh" in cmd:
             action = "Show calendar popup"
+        elif "slstatus-clock.sh" in cmd:
+            action = "Show clock popup"
         else:
             action = f"Run: {cmd}"
         actions.setdefault(STATUS_GROUPS[section], action)

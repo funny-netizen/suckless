@@ -10,7 +10,7 @@
  const unsigned int interval = 1000;
  
 @@ -14,13 +16,13 @@
-  * Marker numbers 1..7 map to SIGRTMIN+1..7; actions live in scripts/statusclick. */
+  * Marker numbers 1..8 map to SIGRTMIN+1..8; actions live in scripts/statusclick. */
  static const struct arg args[] = {
  	/* function    format                                                    argument */
 -	{ cpu_perc,    "^c#7aa2f7^\003CPU %s%%\003 ", NULL },
@@ -24,7 +24,7 @@
 -	{ datetime,    "^c#a9b1d6^\007📅 %s\007 ", "%a, %-d" },
 -	{ datetime,    "^c#c0caf5^🕐 %s ^c#565f89^│ ", "%-l:%M %p" },
 +	{ datetime,    "^c" C_FG_DIM "^\007📅 %s\007 ", "%a, %-d" },
-+	{ datetime,    "^c" C_FG "^🕐 %s ^c" C_COMMENT "^│ ", "%-l:%M %p" },
++	{ datetime,    "^c" C_FG "^\010🕐 %s\010 ^c" C_COMMENT "^│ ", "%-l:%M %p" },
  	{ run_command, "\002%s\002",
  		"exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/slstatus-network.sh\"" },
  };
@@ -98,7 +98,7 @@
 - * wifi_perc           WiFi signal in percent          interface name (wlan0)
 - */
 +/* Colored, clickable statusbar: requires dwm status2d + statuscmd (installed).
-+ * Marker numbers 1..7 map to SIGRTMIN+1..7; actions live in scripts/statusclick. */
++ * Marker numbers 1..8 map to SIGRTMIN+1..8; actions live in scripts/statusclick. */
 +static const struct arg args[] = {
 +	/* function    format                                                    argument */
 +	{ cpu_perc,    "^c" C_PURPLE "^\003CPU %s%%\003 ", NULL },
@@ -107,7 +107,7 @@
 +	{ run_command, "^c" C_YELLOW "^\001%s\001 ^c" C_COMMENT "^│ ",
 +		"exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/slstatus-volume.sh\"" },
 +	{ datetime,    "^c" C_FG_DIM "^\007📅 %s\007 ", "%a, %-d" },
-+	{ datetime,    "^c" C_FG "^🕐 %s ^c" C_COMMENT "^│ ", "%-l:%M %p" },
++	{ datetime,    "^c" C_FG "^\010🕐 %s\010 ^c" C_COMMENT "^│ ", "%-l:%M %p" },
 +	{ run_command, "\002%s\002",
 +		"exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/slstatus-network.sh\"" },
 +};

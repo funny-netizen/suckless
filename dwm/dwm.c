@@ -204,6 +204,7 @@ static void clientmessage(XEvent *e);
 static void configure(Client *c);
 static void configurenotify(XEvent *e);
 static void configurerequest(XEvent *e);
+static int configscriptpath(char *path, size_t size, const char *name);
 static Monitor *createmon(void);
 static void cyclelayout(const Arg *arg);
 static void destroynotify(XEvent *e);
@@ -330,7 +331,6 @@ static void zoom(const Arg *arg);
 static const char autostartblocksh[] = "autostart_blocking.sh";
 static const char autostartsh[] = "autostart.sh";
 static const char broken[] = "broken";
-static const char scriptdir[] = "/Projects/suckless/scripts";
 static Systray *systray = NULL;
 static char stext[1024];
 static int statussig;
@@ -380,7 +380,7 @@ static Colormap cmap;
 /* compile-time check if all tags fit into an unsigned int bit array. */
 struct NumTags { char limitexceeded[LENGTH(tags) > 31 ? -1 : 1]; };
 
-/* runtime keybindings, loaded from ~/Projects/suckless/scripts/keybinds */
+/* runtime keybindings, loaded from ${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/keybinds */
 #define MAXRUNTIMEKEYS 512
 #define MAXRUNTIMECMDS 256
 typedef struct {
@@ -440,17 +440,13 @@ void
 applyfilerules(Client *c)
 {
 	char path[512], line[512], cl[64], in[64], ti[64], extra;
-	const char *home, *class, *instance;
+	const char *class, *instance;
 	int tag, fl, mon, rg = 0, tg = 0, n, lineno = 0;
 	Monitor *m;
 	FILE *f;
 	XClassHint ch = { NULL, NULL };
 
-	if (!(home = getenv("HOME")))
-		return;
-	if (snprintf(path, sizeof path, "%s/Projects/suckless/scripts/rules", home) >= (int)sizeof path)
-		return;
-	if (!(f = fopen(path, "r")))
+	if (!configscriptpath(path, sizeof path, "rules") || !(f = fopen(path, "r")))
 		return;
 
 	XGetClassHint(dpy, c->win, &ch);
@@ -1155,7 +1151,7 @@ drawbar(Monitor *m)
 
 	if ((w = m->ww - tw - stw - x) > bh) {
 		if (m->sel) {
-			drw_setscheme(drw, scheme[m == selmon ? SchemeSel : SchemeNorm]);
+			drw_setscheme(drw, scheme[SchemeNorm]);
 			drw_text(drw, x, 0, w - 2 * sp, bh, lrpad / 2, m->sel->name, 0);
 			if (m->sel->isfloating)
 				drw_rect(drw, x + boxs, boxs, boxw, boxw, m->sel->isfixed, 0);
@@ -1723,7 +1719,6 @@ void
 loadkeys(void)
 {
 	char path[512] = "", line[1024], *mods, *keyname, *funcname, *rest, *saveptr;
-	const char *home;
 	unsigned int i, mod;
 	KeySym keysym;
 	const KeyFunc *kf;
@@ -1738,9 +1733,7 @@ loadkeys(void)
 	nkeycmds = 0;
 	nruntimekeys = 0;
 
-	if (!(home = getenv("HOME"))
-	|| snprintf(path, sizeof path, "%s/Projects/suckless/scripts/keybinds", home) >= (int)sizeof path
-	|| !(f = fopen(path, "r"))) {
+	if (!configscriptpath(path, sizeof path, "keybinds") || !(f = fopen(path, "r"))) {
 		fprintf(stderr, "dwm: keys: cannot open %s, using defaults\n", path);
 		loaddefaultkeys();
 		return;
@@ -2380,31 +2373,34 @@ run(void)
 			handler[ev.type](&ev); /* call handler */
 }
 
+int
+configscriptpath(char *path, size_t size, const char *name)
+{
+	const char *xdg, *home;
+
+	if ((xdg = getenv("XDG_CONFIG_HOME")) != NULL && *xdg != '\0')
+		return snprintf(path, size, "%s/suckless/scripts/%s", xdg, name) < (int)size;
+	if ((home = getenv("HOME")) == NULL)
+		return 0;
+	return snprintf(path, size, "%s/.config/suckless/scripts/%s", home, name) < (int)size;
+}
+
 void
 runautostart(void)
 {
-	char *cmd, *home, *path;
-
-	if ((home = getenv("HOME")) == NULL)
-		return;
+	char *cmd, path[512];
 
 	/* blocking script first */
-	path = ecalloc(1, strlen(home) + strlen(scriptdir) + strlen(autostartblocksh) + 3);
-	sprintf(path, "%s%s/%s", home, scriptdir, autostartblocksh);
-	if (access(path, X_OK) == 0)
+	if (configscriptpath(path, sizeof path, autostartblocksh) && access(path, X_OK) == 0)
 		system(path);
-	free(path);
 
 	/* then the non-blocking script */
-	path = ecalloc(1, strlen(home) + strlen(scriptdir) + strlen(autostartsh) + 3);
-	sprintf(path, "%s%s/%s", home, scriptdir, autostartsh);
-	if (access(path, X_OK) == 0) {
+	if (configscriptpath(path, sizeof path, autostartsh) && access(path, X_OK) == 0) {
 		cmd = ecalloc(1, strlen(path) + 3);
 		sprintf(cmd, "%s &", path);
 		system(cmd);
 		free(cmd);
 	}
-	free(path);
 }
 
 void

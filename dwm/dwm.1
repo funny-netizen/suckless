@@ -162,7 +162,7 @@ Toggles focused window between floating and tiled state.
 Resize focused window while dragging. Tiled windows will be toggled to the floating state.
 .SH FILES
 The autostart scripts are always read from one directory:
-.IP "~/Projects/suckless/scripts"
+.IP "${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts"
 .TP 15
 autostart.sh
 This file is started as a shell background process before dwm enters its handler

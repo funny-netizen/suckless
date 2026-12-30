@@ -1,0 +1,22 @@
+diff --git a/slstatus.c b/slstatus.c
+index 8ab4887..c6fcf6e 100644
+--- a/slstatus.c
++++ b/slstatus.c
+@@ -17,7 +17,7 @@ struct arg {
+ 	const char *args;
+ };
+ 
+-#define STATUSCLICK_SECTIONS 7
++#define STATUSCLICK_SECTIONS 8
+ #define STATUSCLICK_FILE "/Projects/suckless/scripts/statusclick"
+ 
+ char buf[1024];
+@@ -38,7 +38,7 @@ terminate(const int signo)
+ 
+ /* statuscmd: dwm sends SIGRTMIN+section via sigqueue() with the mouse button
+  * in si_value.sival_int when a clickable status section is clicked.
+- * Sections 1..7 correspond to \001..\007 markers in config.h. */
++ * Sections 1..8 correspond to \001..\010 markers in config.h. */
+ static void
+ statusclick(int signum, siginfo_t *si, void *ucontext)
+ {

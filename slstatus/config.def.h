@@ -13,7 +13,7 @@ static const char unknown_str[] = "n/a";
 #define MAXLEN 2048
 
 /* Colored, clickable statusbar: requires dwm status2d + statuscmd (installed).
- * Marker numbers 1..7 map to SIGRTMIN+1..7; actions live in scripts/statusclick. */
+ * Marker numbers 1..8 map to SIGRTMIN+1..8; actions live in scripts/statusclick. */
 static const struct arg args[] = {
 	/* function    format                                                    argument */
 	{ cpu_perc,    "^c" C_PURPLE "^\003CPU %s%%\003 ", NULL },
@@ -22,7 +22,7 @@ static const struct arg args[] = {
 	{ run_command, "^c" C_YELLOW "^\001%s\001 ^c" C_COMMENT "^│ ",
 		"exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/slstatus-volume.sh\"" },
 	{ datetime,    "^c" C_FG_DIM "^\007📅 %s\007 ", "%a, %-d" },
-	{ datetime,    "^c" C_FG "^🕐 %s ^c" C_COMMENT "^│ ", "%-l:%M %p" },
+	{ datetime,    "^c" C_FG "^\010🕐 %s\010 ^c" C_COMMENT "^│ ", "%-l:%M %p" },
 	{ run_command, "\002%s\002",
 		"exec \"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/slstatus-network.sh\"" },
 };

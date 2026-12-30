@@ -1,5 +1,5 @@
 # Runtime window rules for dwm (loaded on window creation; edit without recompiling).
-# Location: ~/Projects/suckless/scripts/rules
+# Location: ${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/rules
 #
 # Format: class|instance|title|tag|floating|monitor|rightgap|topgap
 #   class/instance/title : case-sensitive substring of WM_CLASS / WM_NAME;
@@ -62,6 +62,8 @@ network-info|*|*|0|1|-1|15|15
 *|network-info|*|0|1|-1|15|15
 calendar|*|*|0|1|-1|15|15
 *|calendar|*|0|1|-1|15|15
+clock-info|*|*|0|1|-1|15|15
+*|clock-info|*|0|1|-1|15|15
 
 # Tiled applications by tag
 

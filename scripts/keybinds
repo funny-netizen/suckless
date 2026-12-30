@@ -1,5 +1,5 @@
 # Runtime keybindings for dwm (loaded at startup and on reload; no recompile needed).
-# Location: ~/Projects/suckless/scripts/keybinds
+# Location: ${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/keybinds
 # Format:   MODIFIERS KEYSYM FUNCTION [ARGUMENT]
 #   MODIFIERS : none, shift, control/ctrl, mod1/alt, mod2..mod5, mod4/super/modkey, lock
 #               combine with "+" (e.g. Super+Shift+Control)

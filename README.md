@@ -1,83 +1,106 @@
 # suckless
 
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square)](LICENSE) [![GitHub last commit](https://img.shields.io/github/last-commit/funny-netizen/suckless?style=flat-square)](https://github.com/funny-netizen/suckless/commits/main)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square)](LICENSE)
+[![GitHub last commit](https://img.shields.io/github/last-commit/funny-netizen/suckless?style=flat-square)](https://github.com/funny-netizen/suckless/commits/main)
+[![Platform: Arch Linux](https://img.shields.io/badge/platform-Arch%20Linux-blue?style=flat-square)](install.sh)
+[![Upstream: suckless](https://img.shields.io/badge/upstream-suckless.org-blue?style=flat-square)](https://suckless.org/)
 
-Personal [suckless](https://suckless.org/) desktop: **dwm** window manager,
-**st** terminal, **dmenu** launcher, **slstatus** status bar and **tabbed**
-terminal tabs, with a shared Tokyo Night theme, notifications (**dunst**),
-compositor (**picom**) and helper scripts for clickable status modules.
+Personal [suckless](https://suckless.org/) desktop for Arch Linux: **dwm**
+window manager, **st** terminal, **dmenu** launcher, **slstatus** status bar
+and **tabbed** terminal tabs, joined by a shared Tokyo Night theme, **dunst**
+notifications, **picom** compositing and clickable status scripts.
 
-Suckless core tools are configured in `config.h` and shell scripts. External
-tools (`dunst`, `picom`, `kitty`, `htop`, `nvtop`) keep their configs in this
-repo as well. Build artifacts (`*.o`, binaries) are not tracked; `patches/`
-directories hold the reference diffs already applied to each project.
-
-## Structure
-
-| Directory | Contents |
-|-----------|----------|
-| `dwm/` | Dynamic window manager. Applied patches include vanitygaps, cfacts, attachaside, barpadding, hide_vacant_tags, focusadjacenttag, alwayscenter, systray, statuscmd and autostart; local additions add directional window moves (`movedir`), floating rules with top-right gaps, clickable status sections with `^c#RRGGBB^` colors, and runtime keybindings/rules. `vanitygaps.c` is `#include`d by `dwm/config.h`. |
-| `st/` | Simple terminal. Patches/applied features: scrollback (1000 lines), boxdraw, alpha (`0.8`), anysize, lesscases (cursor shapes), bold-is-not-bright, ctrl-word-delete, blinking-cursor-fix and HarfBuzz ligatures (`hb.c`). |
-| `dmenu/` | Dynamic menu. Patches: fuzzy matching (default on), highlight, case-insensitive, mouse support, floating bar padding, numbers. |
-| `slstatus/` | Status bar feeding dwm: CPU, MEM, GPU/VRAM, volume, date, clock and network, with color codes and click markers. |
-| `tabbed/` | XEmbed tab container for st (`tabbed -c -n st st -w`). Patches: autohide, cwd, drag, clientnumber, separator, move-clamped. |
-| `kitty/` | Fallback terminal config (`kitty.conf` + theme files). |
-| `htop/`, `nvtop/` | Module-specific monitor configs used by the statusbar popups (`HTOPRC`, `nvtop -c`). |
-| `dunst/` | Notification daemon config `dunstrc` (dunst ≥1.13 syntax; Tokyo Night palette; `progress_bar` for `int:value` volume hints; icon theme `candy-icons-master` + hicolor) and `reload` restart script. |
-| `picom/` | Compositor config (`picom.conf`, v13): glx, vsync, blur, shadows, rounded corners, inactive-window opacity/dim and open/close/tag animations. |
-| `themes/` | Shared palette. `current.h` includes `tokyonight-purple-dark.h` (Tokyo Night Purple Dark, Storm palette + purple accent); `tokyonight-pastel.h` is kept as an alternative. Included by `dwm`, `st`, `dmenu`, `tabbed` and `slstatus`. |
-| `scripts/` | `autostart.sh` (run by dwm), runtime configs (`keys`, `rules`, `statusclick`), media-key OSD (`volume.sh`), and one script per slstatus section: `slstatus-volume.sh`, `slstatus-network.sh`, `slstatus-monitor.sh`, `slstatus-calendar.sh`. |
-| `install.sh` | Build and install only projects whose sources changed, plus the dwm X session entry. |
-
-## Requirements
-
-- C compiler, `make`, `pkg-config`
-- X11 development headers: `libX11`, `libXft`, `libXinerama` (dwm, dmenu),
-  `freetype2`, `fontconfig`, and `harfbuzz` (st ligatures)
-- Fonts: **JetBrainsMono Nerd Font** (primary), **Noto Sans CJK JP**,
-  **Noto Color Emoji**
-- Runtime tools: `picom`, `dunst`, `kitty`, `st`, `tabbed`, `slstatus`,
-  `Thunar`, `dmenu_run`, `flameshot`, `xwallpaper`, `pactl` / `pamixer`,
-  `pavucontrol`, `nvidia-smi` (GPU/VRAM module), `ip`, `htop`, `nvtop`, `cal`,
-  `notify-send`, `nm-connection-editor` / `nmcli` (optional NetworkManager GUI)
-- dunst: `xdg-open`, icon theme `candy-icons-master` in `~/.local/share/icons`,
-  `dmenu`
+Each tool keeps its own `config.h` (generated from `config.def.h` only when it
+is missing). Applied diffs live in `<project>/patches/` (official patches) and
+`<project>/patches-custom/` (adapted or local changes). Build artifacts
+(`*.o`, binaries) are ignored. Per-project documentation:
+[dwm](dwm/README.md) · [st](st/README.md) · [dmenu](dmenu/README.md) ·
+[slstatus](slstatus/README.md) · [tabbed](tabbed/README.md).
 
 ## Quickstart
 
-Install the [Requirements](#requirements) first. Place this repo at
-`${XDG_CONFIG_HOME:-$HOME/.config}/suckless` so dwm and the helper scripts find
-their runtime configs; no absolute path is hardcoded.
-
-Build and install everything that changed (uses `sudo` when not root):
+Target: Arch Linux with `pacman` and `sudo`. The five suckless tools are built
+from this repo; `install.sh` installs their dependencies from the official
+repositories. Run from the repository root:
 
 ```sh
 ./install.sh
 ```
 
-`install.sh` checks `dwm`, `st`, `dmenu`, `slstatus` and `tabbed`, rebuilding
-any project whose installed binary is missing or older than its sources or a
-shared theme header. It also writes `/usr/share/xsessions/dwm.desktop` pointing
-at `DWM_BIN` (default `dwm` from `PATH`, fallback `/usr/local/bin/dwm`).
-Override `PREFIX`, `DWM_BIN` or `DEST` if needed.
+`install.sh` uses `pacman` and `sudo` (unless already root), never writes user
+files as root, and runs seven stages:
 
-Build one project manually:
+1. Install core build, runtime and font dependencies (`pavucontrol-qt` or `pavucontrol`).
+2. Prompt for optional groups (`y`/`n`/`none`): GPU driver, network service, audio stack.
+3. Build `dwm`, `st`, `dmenu`, `slstatus` and `tabbed`.
+4. Install all five with `sudo make -C <project> install PREFIX=...`; verify binaries and `st-256color` terminfo.
+5. Install `/usr/share/xsessions/dwm.desktop` and write `~/.xinitrc` (`xrdb -merge ~/.Xresources`, `exec dbus-run-session <prefix>/bin/dwm`).
+6. Create the config symlink, deploy `~/.Xresources` when absent, create `~/Pictures/Screenshots`, and warn about missing non-package assets.
+7. Verify binaries, terminfo, config symlink and `scripts/cheatsheet.py --check`; print remaining manual steps.
+
+Options: `--deps-only`, `--build-only`, `--prefix=DIR` (default `/usr/local`),
+`--help`. If the config symlink path already exists and points elsewhere (or
+is a real directory), the installer stops without overwriting it. See
+[Requirements](#requirements) for the full package list.
+
+Start dwm from a display manager through the installed session entry, or run:
 
 ```sh
-cd tabbed    # or dwm / st / dmenu / slstatus
-make
-sudo make install
+startx
 ```
 
-Clean build artifacts:
+`~/.xinitrc` loads `~/.Xresources` and starts dwm inside `dbus-run-session`;
+`scripts/autostart.sh` then starts `xwallpaper`, `picom`, `dunst`, the
+polkit-mate agent and `slstatus`. Confirm the install with:
+
+```sh
+infocmp st-256color >/dev/null && echo "terminfo ok"
+slstatus -s -1
+python3 scripts/cheatsheet.py --check
+```
+
+`slstatus -s -1` prints one status line to stdout; under dwm the bar shows the
+same sections and updates every second. Build a single project manually with:
+
+```sh
+make -C dwm
+sudo make -C dwm install
+```
+
+Replace `dwm` with `st`, `dmenu`, `slstatus` or `tabbed` as needed. Clean all
+build artifacts with:
 
 ```sh
 for p in dwm st dmenu slstatus tabbed; do make -C "$p" clean; done
 ```
 
-Start dwm from a display manager via the installed session entry, or put
-`exec dwm` in `~/.xinitrc` for `startx`. Log in and confirm the bar is shown:
-`slstatus` is launched by `scripts/autostart.sh`.
+## Structure
+
+| Directory | Contents |
+|-----------|----------|
+| `dwm/` | Dynamic window manager. Official patches: `alpha`, `actualfullscreen`, `alwayscenter`, `attachaside`, `autostart`, `barpadding`, `hide_vacant_tags`, `status2d`, `statuscmd`, `systray`, `vanitygaps` and `xrdb`. Local patches add gap-aware `dwindle`/`spiral` layouts, directional focus/move (`focusdir`/`movedir`), floating rules with top-right gaps, view-adjacent-tag keybinds, `Super+f` fullscreen, clickable status sections with `^c#RRGGBB^` colors and runtime keybindings/rules. |
+| `st/` | Simple terminal. Features: scrollback with reflow (`1000` lines), `boxdraw`, `alpha` (`0.8`), `anysize`, `lesscases` cursor shapes, bold-is-not-bright, ctrl-word-delete, blinking-cursor fix, HarfBuzz ligatures (`hb.c`), Kitty graphics protocol (`graphics.c`) and the `icat-mini.sh` image helper. |
+| `dmenu/` | Dynamic menu. Patches: fuzzy matching (default on), highlight, case-insensitive, mouse support, floating bar padding and item numbers. |
+| `slstatus/` | Status bar feeding dwm: CPU, MEM, GPU/VRAM, volume, date, clock and network, using `status2d` colors and `statuscmd` click markers. |
+| `tabbed/` | XEmbed tab container for st (`tabbed -c -n st st -w`). Patches: autohide, cwd, drag, clientnumber, separator and move-clamped. |
+| `kitty/` | Fallback terminal config (`kitty.conf` + theme files). |
+| `htop/`, `nvtop/` | Module-specific monitor configs used by the statusbar popups (`HTOPRC`, `nvtop -c`). |
+| `dunst/` | Notification daemon config `dunstrc` (dunst ≥1.13 syntax; Tokyo Night palette; `progress_bar` for `int:value` volume hints; icon theme `candy-icons-master` + hicolor) and the `reload` restart script. |
+| `picom/` | Compositor config (`picom.conf`, v13): glx, vsync, blur, shadows, rounded corners, inactive-window opacity/dim and open/close/tag animations (dmenu slides down from top; dunst notifications slide in from the right). |
+| `themes/` | Shared palette. `current.h` includes `tokyonight-purple-dark.h` (Tokyo Night Purple Dark, Storm palette + purple accent), included by `dwm`, `st`, `dmenu`, `tabbed` and `slstatus` through `config.h`. |
+| `scripts/` | `autostart.sh` (run by dwm), runtime configs (`keybinds`, `rules`, `statusclick`), cheatsheet generator (`cheatsheet.py`), media-key OSD (`volume.sh`) and the status scripts: `slstatus-volume.sh`, `slstatus-network.sh`, `slstatus-monitor.sh`, `slstatus-calendar.sh`, `slstatus-clock.sh`. |
+| `install.sh` | Full Arch Linux installer: core dependencies, optional GPU/network/audio groups, build and install of all five suckless projects, X session and user config, `${XDG_CONFIG_HOME:-$HOME/.config}/suckless` symlink, and verification. |
+
+## Requirements
+
+`./install.sh` installs these packages from the Arch repositories:
+
+- **Build:** `base-devel`, `libx11`, `libxft`, `libxinerama`, `libxrender`, `freetype2`, `fontconfig`, `harfbuzz`, `imlib2`, `zlib`, `ncurses` (`tic`).
+- **Runtime:** `bash`, `coreutils`, `grep`, `gawk`, `procps-ng`, `dbus`, `xdg-user-dirs`, `xdg-utils`, `mesa`, `libinput`, `xorg-server`, `xorg-xinit`, `xorg-xrandr`, `xorg-xrdb`, `xwallpaper`, `picom`, `dunst`, `libnotify`, `hicolor-icon-theme`, `kitty`, `thunar`, `flameshot`, `libpulse` (`pactl`), `pavucontrol-qt` (or `pavucontrol`), `iproute2`, `htop`, `nvtop`, `util-linux` (`cal`), `python`, `less`, `mate-polkit`.
+- **Fonts:** `ttf-jetbrains-mono-nerd` (JetBrainsMono Nerd Font), `noto-fonts-cjk` (Noto Sans CJK JP), `noto-fonts-emoji` (Noto Color Emoji).
+- **Optional groups** (`y`/`n`/`none`): GPU driver (NVIDIA `nvidia-open`, or `nvidia-open-dkms` + kernel headers; Intel `mesa vulkan-intel`; AMD `mesa vulkan-radeon`); network service (`networkmanager` + `network-manager-applet` or `dhcpcd`, enabled with `systemctl`); audio stack (PipeWire `pipewire wireplumber pipewire-pulse` or PulseAudio `pulseaudio pulseaudio-alsa`, user services).
+- **Built from this repo:** `dwm`, `st`, `dmenu` (+ `dmenu_run`, `dmenu_path`, `stest`), `slstatus`, `tabbed` (+ `xembed`).
+- **Non-package assets:** `~/Pictures/Wallpapers/night-clouds-scenery.jpg` (wallpaper; falls back to `/usr/share/backgrounds`), `~/.local/share/icons/candy-icons-master` (dunst icons; falls back to `hicolor`), `~/.local/share/icons/Nordzy-cursors-white` (cursor theme from `~/.Xresources`; falls back to default) and the `${XDG_CONFIG_HOME:-$HOME/.config}/suckless` symlink created by `install.sh`.
 
 ## Usage
 
@@ -206,6 +229,7 @@ prints the tables below, `--check` validates `scripts/keybinds`,
 | `CPU / MEM` | Open htop |
 | `GPU / VRAM` | Open nvtop |
 | `Calendar` | Show calendar popup |
+| `Clock` | Show clock popup |
 <!-- END dwm cheatsheet -->
 
 Active tag uses the theme accent.
@@ -222,7 +246,7 @@ Active tag uses the theme accent.
 | `Ctrl+Shift+0` | Reset zoom |
 | `Shift+PageUp` / `Shift+PageDown` | Scrollback page up / down |
 | `Shift+Home` / `Shift+End` | Scrollback start / end |
-| `Ctrl+Backspace` | Delete word (needs readline bindings in `~/.inputrc`) |
+| `Ctrl+Backspace` | Delete word (`\033\177`, readline default `backward-kill-word`) |
 | `Shift+Enter` | Insert newline instead of submitting |
 
 Cursor: blinking block (`cursorshape = 0`, `blinktimeout = 800`). Ligatures use
@@ -240,7 +264,8 @@ also opens a new tab, and the tab bar appears only with two or more tabs.
 | `Ctrl+Shift+Return` / `Ctrl+Shift+T` | New st tab (inherits active tab cwd) |
 | `Ctrl+Shift+W` / `Ctrl+q` | Close active tab (closes tabbed on last tab) |
 | `Ctrl+Shift+Right` / `Left` | Next / previous tab, wrapping around |
-| `Ctrl+1..9`, `Ctrl+0` | Select tab 1..10 |
+| `Ctrl+1..9` | Select tab 1..9 |
+| `Ctrl+0` | Select the last tab (clamped to existing tabs) |
 | `Ctrl+Shift+h` / `l` | Rotate tabs backward / forward |
 | `Ctrl+Shift+j` / `k` | Move active tab left / right |
 | `Ctrl+u` | Focus urgent tab |
@@ -263,6 +288,7 @@ rotates. New tabs are appended at the end (`newposition = -1`); drag reorders ta
 | 3-4 | CPU / MEM | `scripts/slstatus-monitor.sh click htop` |
 | 5-6 | GPU / VRAM | `scripts/slstatus-monitor.sh click nvtop` |
 | 7 | Date | `scripts/slstatus-calendar.sh click` |
+| 8 | Clock | `scripts/slstatus-clock.sh click` |
 
 - `slstatus-volume.sh` prints the volume status (`pactl`) and opens
   `pavucontrol-qt` (fallback `pavucontrol`) on click.
@@ -274,9 +300,11 @@ rotates. New tabs are appended at the end (`newposition = -1`); drag reorders ta
   and opens floating st terminals for `htop` (`htop/htoprc`) or `nvtop`
   (`nvtop/interface.ini`) on click. CPU/MEM numbers stay native slstatus.
 - `slstatus-calendar.sh` opens a floating st `cal` popup (`q` quits).
-- `calendar` and `network-info` float at the top-right with 15 px gaps;
-  `htop`/`nvtop` float centered. `kitty` is used only as a fallback when `st`
-  is missing.
+- `slstatus-clock.sh` opens a top-right floating st running `watch` with the
+  `date +%T` output centered inside the 26x5 window (class `clock-info`).
+- `calendar`, `clock-info` and `network-info` float at the top-right with 15 px
+  gaps; `htop`/`nvtop` float centered. `kitty` is used only as a fallback when
+  `st` is missing.
 
 ### Notifications and configs
 
@@ -292,59 +320,67 @@ one, `Ctrl+Shift+space` closes all, `Ctrl+grave` history.
 
 ## Configuration
 
-Edit `config.h` in each project, then rebuild. Defaults live in `config.def.h`
-(each Makefile copies it to `config.h` only when `config.h` is missing); keep
-`config.h` and `config.def.h` in sync when changing template defaults. Applied
-patches are kept in `patches/`.
+Edit `config.h` in each project, then rebuild; `config.def.h` is copied to
+`config.h` only when `config.h` is missing, so keep them in sync when changing
+template defaults. Applied patches live in `patches/` (official) and
+`patches-custom/` (adapted or local); per-project READMEs list every patch and
+full config table. Selected settings:
 
 | Setting | File | Current value | Description |
 |---------|------|---------------|-------------|
+| `MODKEY` | `dwm/config.h` | `Mod4Mask` | Super key for dwm. |
+| `gappih`/`gappiv`/`gappoh`/`gappov` | `dwm/config.h` | `15` | Inner/outer gaps. |
+| `baralpha` | `dwm/config.h` | `0xd0` | Bar background alpha (requires picom). |
+| `vertpad`/`sidepad` | `dwm/config.h` | `15` | Bar padding. |
+| `fuzzy` | `dmenu/config.h` | `1` | Fuzzy matching enabled. |
+| `barpadh`/`barpadv` | `dmenu/config.h` | `15` / `15` | Floating bar padding. |
+| `font` | `st/config.h` | JetBrainsMono Nerd Font 19 | Terminal font. |
 | `alpha` | `st/config.h` | `0.8` | Background opacity (requires picom). |
 | `cursorshape` | `st/config.h` | `0` | 0 block, 1 underline, 2 bar, 3 snowman. |
 | `blinktimeout` | `st/config.h` | `800` | Cursor blink interval in ms. |
-| `font` | `st/config.h` | JetBrainsMono Nerd Font 19 | Terminal font. |
-| `fuzzy` | `dmenu/config.h` | `1` | Fuzzy matching enabled. |
-| `MODKEY` | `dwm/config.h` | `Mod4Mask` | Super key for dwm. |
 | `MODKEY` | `tabbed/config.h` | `ControlMask` | Ctrl for tabbed shortcuts. |
 | `newposition` | `tabbed/config.h` | `-1` | New tab position (-1 = last/rightmost). |
 | `separator` | `tabbed/config.h` | `4` | Gap between tabs in px. |
 | `interval` | `slstatus/config.h` | `1000` | Status refresh interval in ms. |
-| `gappih`/`gappiv`/`gappoh`/`gappov` | `dwm/config.h` | `15` | Inner/outer gaps. |
-| `vertpad`/`sidepad` | `dwm/config.h` | `15` | Bar padding. |
 
 - **Theme:** `themes/current.h` currently includes
   `tokyonight-purple-dark.h`. Rebuild `dwm`, `st`, `dmenu`, `tabbed` and
   `slstatus` after changing it; all five read `C_*` palette macros from
-  `themes/current.h`.
-- **dwm rules:** window classes map to tags and floating rules in
-  `dwm/config.h`. Rules support right/top gaps (`>0` places the window at the
-  workarea's top-right corner; `0` centers it).
-- **st word delete:** `Ctrl+Backspace` / `Ctrl+Delete` delete a word; requires
-  readline bindings in `~/.inputrc` (`\e[3;5~`: kill-word, `\e\177`:
-  backward-kill-word).
+  `themes/current.h` through their `config.h`.
+- **dwm keybindings and rules:** edit `scripts/keybinds` and `scripts/rules`
+  and reload keybindings with `Super+Shift+r`; the file formats are documented
+  at the top of each file. Rules support `rightgap`/`topgap` (`>0` places the
+  floating window at the workarea's top-right corner with that gap; `0` or
+  omitted centers it). Validate with `python3 scripts/cheatsheet.py --check`.
+  The built-in rules in `dwm/config.h` remain as fallback.
+- **st word delete:** `Ctrl+Backspace` sends `\033\177` and `Ctrl+Delete`
+  sends `\033[3;5~` from `st/config.h`; bash/readline binds both by default
+  (`backward-kill-word`, `kill-word`), so no `~/.inputrc` is needed.
 - **Autostart:** dwm runs
   `${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/autostart.sh`, which
-  starts `xwallpaper`, `picom`, `dunst`, the polkit-mate authentication agent
-  and `slstatus` (`nm-applet` and an `xrandr` line are commented out).
-- **X session:** `make install` does not install a session entry; `./install.sh`
-  writes `/usr/share/xsessions/dwm.desktop` using `DWM_BIN`/`DEST`. For
-  `startx`, use `exec dwm` in `~/.xinitrc`.
+  starts `xwallpaper` (repo wallpaper or system fallback), `picom`, `dunst`,
+  the polkit-mate authentication agent and `slstatus`.
+- **X session:** `./install.sh` installs `/usr/share/xsessions/dwm.desktop`
+  and writes `~/.xinitrc` with `xrdb -merge ~/.Xresources` and
+  `exec dbus-run-session /usr/local/bin/dwm` (or the chosen `PREFIX`; existing
+  user files are backed up to `.bak` before replacement). Running plain
+  `make install` only installs the binaries and terminfo, not the session
+  entry.
 
 ## Notes
 
-- Single git repo at the root; nested `.git` directories and `*-backup` copies
-  have been removed.
-- `AGENTS.md` is local-only (gitignored).
-- `tabbed/tabbed` and `tabbed/xembed` are ignored build artifacts.
-- Popup scripts support dry-run env vars (`CAL_CLICK_DRY_RUN=1`,
-  `NETWORK_CLICK_DRY_RUN=1`, `MONITOR_CLICK_DRY_RUN=1`) to print the command
-  they would run.
+- Runtime configs are read from `${XDG_CONFIG_HOME:-$HOME/.config}/suckless`; the symlink to this repo is required for keybindings, rules, status clicks, autostart and popup scripts.
+- `AGENTS.md` is local-only (gitignored); `tabbed/tabbed` and `tabbed/xembed` are ignored build artifacts.
+- Popup scripts support dry-run env vars (`CAL_CLICK_DRY_RUN=1`, `CLOCK_CLICK_DRY_RUN=1`, `NETWORK_CLICK_DRY_RUN=1`, `MONITOR_CLICK_DRY_RUN=1`, `PAVUCONTROL_CLICK_DRY_RUN=1`) to print the command they would run.
+- `install.sh` cannot install non-package assets; follow the warnings it prints for a missing wallpaper, icon theme or cursor theme.
 
 ## Contributing
 
-Edit the relevant `config.h` (keep `config.def.h` in sync when changing template
-defaults), rebuild that project (for example `make -C tabbed`), and open a pull
-request or send a patch to
+Edit the relevant `config.h` (keep `config.def.h` in sync when changing
+template defaults), rebuild that project (for example `make -C tabbed`), and
+keep source changes in a matching diff under `patches/` or `patches-custom/`.
+Validate the runtime config with `python3 scripts/cheatsheet.py --check`, then
+open a pull request or send a patch to
 [funny-netizen/suckless](https://github.com/funny-netizen/suckless).
 
 ## License

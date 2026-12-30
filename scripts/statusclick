@@ -1,7 +1,7 @@
 # slstatus statuscmd click actions (read at click time; edit without recompiling).
-# Location: ~/Projects/suckless/scripts/statusclick
+# Location: ${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/statusclick
 # Format:   section|button|shell command
-#   section : 1..7 matching \001..\007 markers in slstatus/config.h
+#   section : 1..8 matching \001..\010 markers in slstatus/config.h
 #   button  : 1=left, 2=middle, 3=right (sent by dwm statuscmd via si_value)
 # This file is authoritative: omit a line to disable that click. If absent,
 # clicks are ignored. Commands run in a background subshell via /bin/sh -c.
@@ -12,3 +12,4 @@
 5|1|"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/slstatus-monitor.sh" click nvtop
 6|1|"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/slstatus-monitor.sh" click nvtop
 7|1|"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/slstatus-calendar.sh" click
+8|1|"${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/slstatus-clock.sh" click

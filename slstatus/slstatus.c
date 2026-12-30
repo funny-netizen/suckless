@@ -17,8 +17,7 @@ struct arg {
 	const char *args;
 };
 
-#define STATUSCLICK_SECTIONS 7
-#define STATUSCLICK_FILE "/Projects/suckless/scripts/statusclick"
+#define STATUSCLICK_SECTIONS 8
 
 char buf[1024];
 static volatile sig_atomic_t done;
@@ -38,7 +37,7 @@ terminate(const int signo)
 
 /* statuscmd: dwm sends SIGRTMIN+section via sigqueue() with the mouse button
  * in si_value.sival_int when a clickable status section is clicked.
- * Sections 1..7 correspond to \001..\007 markers in config.h. */
+ * Sections 1..8 correspond to \001..\010 markers in config.h. */
 static void
 statusclick(int signum, siginfo_t *si, void *ucontext)
 {
@@ -66,14 +65,25 @@ spawnstatuscmd(const char *cmd)
 	free(buf);
 }
 
-/* Click actions are read at click time from ~/Projects/suckless/scripts/statusclick
- * so they can be edited without recompiling. If the file is absent, clicks are
- * ignored. */
+static int
+configscriptpath(char *path, size_t size, const char *name)
+{
+	const char *xdg, *home;
+
+	if ((xdg = getenv("XDG_CONFIG_HOME")) != NULL && *xdg != '\0')
+		return snprintf(path, size, "%s/suckless/scripts/%s", xdg, name) < (int)size;
+	if ((home = getenv("HOME")) == NULL)
+		return 0;
+	return snprintf(path, size, "%s/.config/suckless/scripts/%s", home, name) < (int)size;
+}
+
+/* Click actions are read at click time from
+ * ${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/statusclick so they can be
+ * edited without recompiling. If the file is absent, clicks are ignored. */
 static void
 runstatusclick(int section, int button)
 {
 	char path[512], line[1024], cmd[900];
-	const char *home;
 	int sec, btn;
 	FILE *f;
 	size_t n;
@@ -81,9 +91,7 @@ runstatusclick(int section, int button)
 	if (section < 1 || section > STATUSCLICK_SECTIONS || button < 1)
 		return;
 
-	if (!(home = getenv("HOME"))
-	|| snprintf(path, sizeof path, "%s%s", home, STATUSCLICK_FILE) >= (int)sizeof path
-	|| !(f = fopen(path, "r")))
+	if (!configscriptpath(path, sizeof path, "statusclick") || !(f = fopen(path, "r")))
 		return;
 
 	while (fgets(line, sizeof line, f)) {

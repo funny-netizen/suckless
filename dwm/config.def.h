@@ -76,7 +76,7 @@ static const Layout layouts[] = {
 static char dmenumon[8]; /* component of dmenucmd, manipulated in spawn() */
 static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", normbgcolor, "-nf", normfgcolor, "-sb", selbgcolor, "-sf", selfgcolor, NULL };
 
-/* Keybindings are loaded at runtime from ~/Projects/suckless/scripts/keybinds.
+/* Keybindings are loaded at runtime from ${XDG_CONFIG_HOME:-$HOME/.config}/suckless/scripts/keybinds.
  * Edit that file and press Mod4+Shift+r (or restart dwm) to apply changes
  * without recompiling. See loadkeys() in dwm.c for the file format. */
 
